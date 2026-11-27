@@ -50,6 +50,7 @@ export function MusicPlayer({ onClose, toast }: { onClose: () => void; toast: (m
   const [error, setError] = useState("");
   const [playing, setPlaying] = useState(false);
   const [apiError, setApiError] = useState("");
+  const [collapsed, setCollapsed] = useState(false);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YTPlayer | null>(null);
@@ -230,41 +231,44 @@ export function MusicPlayer({ onClose, toast }: { onClose: () => void; toast: (m
   const noKey = !YOUTUBE_KEY;
 
   return (
-    <section aria-label="Музыкальный плеер" className="fixed right-4 bottom-4 left-4 z-40 flex max-h-[calc(100dvh-110px)] flex-col overflow-hidden rounded-[22px] border border-border bg-white shadow-2xl sm:right-auto sm:w-[360px] lg:left-[250px]">
+    <section aria-label="Музыкальный плеер" className={`fixed bottom-4 left-4 z-40 flex max-h-[calc(100dvh-110px)] flex-col overflow-hidden rounded-[22px] border border-border bg-white shadow-2xl lg:left-[250px] ${collapsed ? "w-[200px]" : "right-4 sm:right-auto sm:w-[360px]"}`}>
       <div className="flex shrink-0 items-center justify-between px-4 py-2.5">
-        <span className="flex items-center gap-2 text-sm font-semibold"><Icon name="music" size={18} className="text-accent" />Музыка</span>
-        <button onClick={onClose} aria-label="Закрыть плеер, музыка остановится" className="rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink"><Icon name="close" size={16} /></button>
+        <span className="flex items-center gap-2 text-sm font-semibold"><Icon name="music" size={18} className="text-accent" />{collapsed ? "" : "Музыка"}</span>
+        <span className="flex items-center">
+          <button onClick={() => setCollapsed((value) => !value)} aria-expanded={!collapsed} aria-label={collapsed ? "Развернуть плеер" : "Свернуть плеер, музыка продолжит играть"} className="rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink"><Icon name="chevron-down" size={16} className={collapsed ? "rotate-180" : ""} /></button>
+          <button onClick={onClose} aria-label="Закрыть плеер, музыка остановится" className="rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink"><Icon name="close" size={16} /></button>
+        </span>
       </div>
 
-      <div className="relative aspect-video w-full shrink-0 bg-ink">
+      <div className={`relative w-full shrink-0 bg-ink ${collapsed ? "aspect-square" : "aspect-video"}`}>
         <div ref={hostRef} className="absolute inset-0 [&_iframe]:h-full [&_iframe]:w-full" />
-        {!current && <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-8 text-center text-xs leading-5 text-white/70">{apiError || "Найдите трек или вставьте ссылку на плейлист YouTube"}</p>}
+        {!current && !collapsed && <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-8 text-center text-xs leading-5 text-white/70">{apiError || "Найдите трек или вставьте ссылку на плейлист YouTube"}</p>}
       </div>
 
-      <div className="shrink-0 space-y-3 px-4 py-3">
-        <div className="min-h-9">
+      <div className={`shrink-0 ${collapsed ? "space-y-2 px-3 py-2.5" : "space-y-3 px-4 py-3"}`}>
+        <div className={collapsed ? "" : "min-h-9"}>
           <p className="truncate text-[13px] font-semibold">{current?.title ?? "Ничего не играет"}</p>
-          <p className="mt-0.5 truncate text-[11px] text-muted">{current?.channel ?? "Видео остаётся на экране: так требуют правила YouTube"}</p>
+          {!collapsed && <p className="mt-0.5 truncate text-[11px] text-muted">{current?.channel ?? "Видео остаётся на экране: так требуют правила YouTube"}</p>}
         </div>
-        <div className="flex items-center gap-3">
+        <div className={`flex items-center ${collapsed ? "justify-center gap-2" : "gap-3"}`}>
           <button onClick={() => playIndex(index - 1)} disabled={index <= 0} aria-label="Предыдущий трек" className="btn btn-ghost min-h-9 px-2.5"><Icon name="skip-back" size={18} /></button>
           <button onClick={togglePlay} disabled={!queue.length} aria-label={playing ? "Пауза" : "Играть"} className="btn btn-primary min-h-10 w-10 rounded-full p-0"><Icon name={playing ? "pause" : "play"} size={17} /></button>
           <button onClick={() => playIndex(index + 1)} disabled={index < 0 || index + 1 >= queue.length} aria-label="Следующий трек" className="btn btn-ghost min-h-9 px-2.5"><Icon name="skip-forward" size={18} /></button>
-          <label className="ml-auto flex items-center gap-2 text-muted"><Icon name="volume" size={17} /><span className="sr-only">Громкость</span>
+          {!collapsed && <label className="ml-auto flex items-center gap-2 text-muted"><Icon name="volume" size={17} /><span className="sr-only">Громкость</span>
             <input type="range" min={0} max={100} value={volume} onChange={(event) => changeVolume(Number(event.target.value))} className="w-20 accent-[#ef7956]" />
-          </label>
+          </label>}
         </div>
       </div>
 
-      <div className="flex shrink-0 gap-1.5 border-t border-border px-4 pt-3">
+      {!collapsed && <div className="flex shrink-0 gap-1.5 border-t border-border px-4 pt-3">
         {(["search", "queue"] as const).map((name) => (
           <button key={name} onClick={() => setTab(name)} aria-pressed={tab === name} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === name ? "bg-ink text-white" : "text-muted hover:bg-soft"}`}>
             {name === "search" ? "Поиск" : `Очередь (${queue.length})`}
           </button>
         ))}
-      </div>
+      </div>}
 
-      <div className="scrollbar-soft min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4">
+      {!collapsed && <div className="scrollbar-soft min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4">
         {error && <p role="alert" className="mb-3 rounded-xl border border-[#e0b59d] bg-[#fff0eb] p-3 text-xs leading-5 text-[#853f2e]">{error}</p>}
 
         {tab === "search" ? (
@@ -307,7 +311,7 @@ export function MusicPlayer({ onClose, toast }: { onClose: () => void; toast: (m
             <button onClick={clearQueue} className="btn btn-ghost w-full text-xs"><Icon name="trash" size={15} />Очистить очередь</button>
           </div>
         )}
-      </div>
+      </div>}
     </section>
   );
 }
