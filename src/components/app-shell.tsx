@@ -8,6 +8,7 @@ import { CompetitorProvider } from "./competitor-context";
 import { ProjectProvider } from "./project-context";
 import { AuthProvider, StorageNotice, useAuth, useUserState } from "./auth-context";
 import { DateRangePicker } from "./date-range-picker";
+import { MusicPlayer } from "./music-player";
 import { DEFAULT_DATE_RANGE, dateRangeDays, isValidDateRange, type DateRange } from "@/lib/date-range";
 
 const WorkspaceContext = createContext<{ period: string; dateRange: DateRange; toast: (message: string) => void }>({ period: "30", dateRange: DEFAULT_DATE_RANGE, toast: () => {} });
@@ -45,6 +46,7 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [about, setAbout] = useState(false);
   const [search, setSearch] = useState(false);
+  const [music, setMusic] = useState(false);
   const [query, setQuery] = useState("");
   const [notification, setNotification] = useState<{ text: string; id: number } | null>(null);
   const toast = useCallback((text: string) => setNotification({ text, id: Date.now() }), []);
@@ -92,6 +94,7 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-2 sm:gap-5">
           <button onClick={() => setAbout(true)} className="hidden items-center gap-1.5 text-[10px] text-muted md:flex"><span className="h-1.5 w-1.5 rounded-full bg-accent"/>Демо-данные</button>
           <button onClick={() => setSearch(true)} className="hidden rounded-lg p-2 text-muted hover:bg-soft sm:block" aria-label="Поиск по страницам"><Icon name="search" size={18}/></button>
+          <button onClick={() => setMusic((open) => !open)} aria-pressed={music} aria-label={music ? "Закрыть музыку" : "Открыть музыку"} className={`rounded-lg p-2 hover:bg-soft ${music ? "text-accent" : "text-muted"}`}><Icon name="music" size={18}/></button>
           <DateRangePicker value={dateRange} onChange={setDateRange}/>
           <span className="hidden h-7 w-px bg-border sm:block"/><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6eddf] text-[10px] font-semibold text-[#68795a]" aria-label={user?.name ?? "Демо-пространство"}>{initials}</span>{user ? <button className="text-xs text-muted hover:text-accent" onClick={signOut}>Выйти</button> : <Link href="/login" className="text-xs font-semibold text-accent">Войти</Link>}
         </div>
@@ -101,6 +104,7 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5 text-[10px] text-[#989e93]"><span>pleep·peep <span className="mx-1.5">/</span> от наблюдений к идеям</span><span>Учебное пространство · демонстрационная выборка</span></footer>
       </main>
     </div>
+    {music && <MusicPlayer key={user?.id ?? "demo"} onClose={() => setMusic(false)} toast={toast}/>}
     <Modal open={mobileMenu} onClose={() => setMobileMenu(false)} title="Ваше пространство"><div className="mb-6"><Brand/></div>{navLinks(() => setMobileMenu(false))}{user ? <button onClick={() => { signOut(); setMobileMenu(false); }} className="btn btn-secondary mt-5 w-full">Выйти</button> : <Link href="/login" onClick={() => setMobileMenu(false)} className="btn btn-secondary mt-5 w-full">Войти</Link>}</Modal>
     <Modal open={about} onClose={() => setAbout(false)} title="Место для хороших идей" description="Локальный прототип pleep-peep по техническому заданию проекта.">
       <div className="space-y-4 text-[13px] leading-7 text-muted"><p>Исследуйте демонстрационную выборку, сравнивайте аккаунты и собирайте сценарии для своего контента.</p><div className="rounded-xl bg-canvas p-4"><p className="font-semibold text-ink">Всё под рукой</p><p>Все разделы, учебные показатели и шаблоны сценариев. Аккаунты социальных сетей не подключаются. Черновики сохраняются только в этом браузере.</p></div><p>Период учебной выборки: август — октябрь 2026. Новые аккаунты добавляются без метрик, пока нет исходных данных.</p></div>
