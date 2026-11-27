@@ -22,6 +22,16 @@ export default function HashtagsPage() {
   const rows = [...demoHashtags].sort((a, b) => b[sort] - a[sort]);
   const toggle = (tag: string) => setPicked((previous) => previous.includes(tag) ? previous.filter((item) => item !== tag) : [...previous, tag]);
 
+  async function copySet(name: string, tags: string[]) {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(tags.join(" "));
+      toast(`Набор «${name}» скопирован`);
+    } catch {
+      toast("Копирование недоступно в этом браузере");
+    }
+  }
+
   function saveSet(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!picked.length) { toast("Сначала отметьте хотя бы один хештег"); return; }
@@ -51,7 +61,7 @@ export default function HashtagsPage() {
         <Panel className="p-6"><h2 className="text-base font-semibold tracking-tight">Сохранить набор</h2><p className="mt-1 text-[10px] text-muted">Выбрано: {picked.length ? picked.join(" ") : "ничего"}</p>
           <form onSubmit={saveSet} className="mt-4 space-y-3"><label className="sr-only" htmlFor="set-name">Название набора</label><input id="set-name" className="input" placeholder="Название набора" value={setName} onChange={(event) => setSetName(event.target.value)} maxLength={40}/><button className="btn btn-primary w-full" type="submit"><Icon name="bookmark" size={16}/>Сохранить в проекте</button></form></Panel>
         <Panel className="p-6"><h2 className="text-base font-semibold tracking-tight">Сохранённые наборы</h2>
-          <ul className="mt-4 space-y-3">{sets.map((set, index) => <li key={`${set.name}-${index}`} className="rounded-xl bg-canvas p-3"><div className="flex items-center justify-between"><p className="text-xs font-semibold">{set.name}</p><button aria-label={`Удалить набор ${set.name}`} className="rounded p-1 text-muted hover:text-ink" onClick={() => setSets((previous) => previous.filter((_, i) => i !== index))}><Icon name="trash" size={14}/></button></div><p className="mt-1.5 text-[11px] text-[#7b856f]">{set.tags.join(" ")}</p></li>)}{!sets.length && <li className="text-xs text-muted">Наборов пока нет.</li>}</ul>
+          <ul className="mt-4 space-y-3">{sets.map((set, index) => <li key={`${set.name}-${index}`} className="rounded-xl bg-canvas p-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold">{set.name}</p><div className="flex items-center gap-1"><button type="button" aria-label={`Копировать набор ${set.name}`} className="rounded p-1 text-muted hover:text-ink" onClick={() => { void copySet(set.name, set.tags); }}><Icon name="copy" size={14}/></button><button type="button" aria-label={`Удалить набор ${set.name}`} className="rounded p-1 text-muted hover:text-ink" onClick={() => setSets((previous) => previous.filter((_, i) => i !== index))}><Icon name="trash" size={14}/></button></div></div><p className="mt-1.5 text-[11px] text-[#7b856f]">{set.tags.join(" ")}</p></li>)}{!sets.length && <li className="text-xs text-muted">Наборов пока нет.</li>}</ul>
           <Link href="/ai-studio" className="mt-4 flex items-center justify-between text-xs font-semibold text-[#8a704e]">Использовать в AI-студии<Icon name="arrow-up-right" size={15}/></Link></Panel>
       </div>
     </div>
