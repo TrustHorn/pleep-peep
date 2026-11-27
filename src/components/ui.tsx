@@ -51,6 +51,13 @@ const paths: Record<string, ReactNode> = {
   "skip-back": <><path d="M19 20 9 12l10-8v16Z"/><path d="M5 19V5"/></>,
   "skip-forward": <><path d="m5 4 10 8-10 8V4Z"/><path d="M19 5v14"/></>,
   volume: <><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></>,
+  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41m14.14-14.14-1.41 1.41"/></>,
+  moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>,
+  monitor: <><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></>,
+  columns: <><rect x="3" y="3" width="8" height="18" rx="2"/><rect x="13" y="3" width="8" height="18" rx="2"/></>,
+  lightbulb: <><path d="M9 18h6m-5 3h4M12 2a7 7 0 0 0-7 7c0 2.2 1.1 4.1 2.8 5.3.7.5 1.2 1.3 1.2 2.2V17h6v-.5c0-.9.5-1.7 1.2-2.2A7 7 0 0 0 19 9a7 7 0 0 0-7-7Z"/></>,
+  command: <path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3Z"/>,
+  send: <><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></>,
 };
 
 export function Icon({ name, size = 20, className = "" }: { name: string; size?: number; className?: string }) {

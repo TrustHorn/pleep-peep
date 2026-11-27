@@ -9,6 +9,9 @@ import { ProjectProvider } from "./project-context";
 import { AuthProvider, StorageNotice, useAuth, useUserState } from "./auth-context";
 import { DateRangePicker } from "./date-range-picker";
 import { MusicPlayer } from "./music-player";
+import { CommandPalette } from "./command-palette";
+import { ThemeToggle } from "./theme-toggle";
+import { ActivityLogModal } from "./activity-log-modal";
 import { DEFAULT_DATE_RANGE, dateRangeDays, isValidDateRange, type DateRange } from "@/lib/date-range";
 
 const WorkspaceContext = createContext<{ period: string; dateRange: DateRange; toast: (message: string) => void }>({ period: "30", dateRange: DEFAULT_DATE_RANGE, toast: () => {} });
@@ -16,17 +19,20 @@ export const useWorkspace = () => useContext(WorkspaceContext);
 const navigation = [
   { href: "/dashboard", label: "Обзор проекта", icon: "grid", number: "01" },
   { href: "/projects", label: "Проекты", icon: "folder", number: "02" },
-  { href: "/competitors", label: "Конкуренты", icon: "users", number: "03" },
-  { href: "/analytics", label: "Аналитика", icon: "chart", number: "04" },
-  { href: "/comments", label: "Комментарии", icon: "message", number: "05" },
-  { href: "/hashtags", label: "Хештеги", icon: "hash", number: "06" },
-  { href: "/ai-studio", label: "AI-студия", icon: "sparkles", number: "07" },
-  { href: "/video-studio", label: "Видеостудия", icon: "video", number: "08" },
-  { href: "/reports", label: "AI Summary", icon: "file", number: "09" },
-  { href: "/team", label: "Команда", icon: "user", number: "10" },
-  { href: "/support", label: "Поддержка", icon: "help", number: "11" },
-  { href: "/settings", label: "Настройки", icon: "settings", number: "12" },
-  { href: "/admin", label: "Администрирование", icon: "shield", number: "13" },
+  { href: "/calendar", label: "Календарь", icon: "calendar", number: "03" },
+  { href: "/competitors", label: "Конкуренты", icon: "users", number: "04" },
+  { href: "/compare", label: "Сравнение", icon: "columns", number: "05" },
+  { href: "/inspiration", label: "Вдохновение", icon: "lightbulb", number: "06" },
+  { href: "/analytics", label: "Аналитика", icon: "chart", number: "07" },
+  { href: "/comments", label: "Комментарии", icon: "message", number: "08" },
+  { href: "/hashtags", label: "Хештеги", icon: "hash", number: "09" },
+  { href: "/ai-studio", label: "AI-студия", icon: "sparkles", number: "10" },
+  { href: "/video-studio", label: "Видеостудия", icon: "video", number: "11" },
+  { href: "/reports", label: "AI Summary", icon: "file", number: "12" },
+  { href: "/team", label: "Команда", icon: "user", number: "13" },
+  { href: "/support", label: "Поддержка", icon: "help", number: "14" },
+  { href: "/settings", label: "Настройки", icon: "settings", number: "15" },
+  { href: "/admin", label: "Администрирование", icon: "shield", number: "16" },
 ];
 const authRoutes = ["/login", "/register"];
 
@@ -45,11 +51,23 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
   const period = String(dateRangeDays(dateRange));
   const [mobileMenu, setMobileMenu] = useState(false);
   const [about, setAbout] = useState(false);
-  const [search, setSearch] = useState(false);
+  const [commandPalette, setCommandPalette] = useState(false);
+  const [activityLog, setActivityLog] = useState(false);
   const [music, setMusic] = useState(false);
-  const [query, setQuery] = useState("");
   const [notification, setNotification] = useState<{ text: string; id: number } | null>(null);
   const toast = useCallback((text: string) => setNotification({ text, id: Date.now() }), []);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandPalette((prev) => !prev);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   useEffect(() => {
     if (!notification) return;
     const timer = setTimeout(() => setNotification(null), 4200);
@@ -91,10 +109,27 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen lg:ml-[230px]">
       <header className="flex h-[78px] items-center justify-between gap-3 border-b border-border bg-white/80 px-5 sm:px-8 xl:px-10">
         <div className="flex items-center gap-3"><button onClick={() => setMobileMenu(true)} aria-label="Открыть меню" className="rounded-lg p-2 hover:bg-soft lg:hidden"><Icon name="menu"/></button><span className="hidden text-xs text-muted sm:inline">Моё пространство</span><Icon name="chevron-right" size={13} className="hidden text-[#b2b8ac] sm:block"/><span className="text-xs font-medium">{current.label}</span></div>
-        <div className="flex items-center gap-2 sm:gap-5">
+        <div className="flex items-center gap-2 sm:gap-3">
           <button onClick={() => setAbout(true)} className="hidden items-center gap-1.5 text-[10px] text-muted md:flex"><span className="h-1.5 w-1.5 rounded-full bg-accent"/>Демо-данные</button>
-          <button onClick={() => setSearch(true)} className="hidden rounded-lg p-2 text-muted hover:bg-soft sm:block" aria-label="Поиск по страницам"><Icon name="search" size={18}/></button>
-          <button onClick={() => setMusic((open) => !open)} aria-pressed={music} aria-label={music ? "Закрыть музыку" : "Открыть музыку"} className={`rounded-lg p-2 hover:bg-soft ${music ? "text-accent" : "text-muted"}`}><Icon name="music" size={18}/></button>
+          <button
+            onClick={() => setCommandPalette(true)}
+            className="flex items-center gap-2 rounded-xl border border-border bg-canvas/80 px-2.5 py-1.5 text-xs text-muted hover:border-[#b9c1b4] hover:text-ink transition-colors"
+            aria-label="Командная строка и поиск (Ctrl+K)"
+          >
+            <Icon name="search" size={15}/>
+            <span className="hidden xl:inline text-[11px]">Поиск по сайту…</span>
+            <kbd className="hidden sm:inline-block rounded border border-border bg-soft px-1 text-[9px] font-semibold text-muted">Ctrl K</kbd>
+          </button>
+          <button
+            onClick={() => setActivityLog(true)}
+            className="rounded-lg p-2 text-muted hover:bg-soft hover:text-ink transition-colors"
+            aria-label="Журнал действий команды"
+            title="Журнал действий команды"
+          >
+            <Icon name="clock" size={18}/>
+          </button>
+          <ThemeToggle/>
+          <button onClick={() => setMusic((open) => !open)} aria-pressed={music} aria-label={music ? "Закрыть музыку" : "Открыть музыку"} className={`rounded-lg p-2 hover:bg-soft ${music ? "text-accent" : "text-muted"}`} title="Музыкальный плеер"><Icon name="music" size={18}/></button>
           <DateRangePicker value={dateRange} onChange={setDateRange}/>
           <span className="hidden h-7 w-px bg-border sm:block"/><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6eddf] text-[10px] font-semibold text-[#68795a]" aria-label={user?.name ?? "Демо-пространство"}>{initials}</span>{user ? <button className="text-xs text-muted hover:text-accent" onClick={signOut}>Выйти</button> : <Link href="/login" className="text-xs font-semibold text-accent">Войти</Link>}
         </div>
@@ -105,14 +140,17 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
       </main>
     </div>
     {music && <MusicPlayer key={user?.id ?? "demo"} onClose={() => setMusic(false)} toast={toast}/>}
+    <CommandPalette
+      open={commandPalette}
+      onClose={() => setCommandPalette(false)}
+      onOpenMusic={() => setMusic(true)}
+      onOpenActivity={() => setActivityLog(true)}
+    />
+    <ActivityLogModal open={activityLog} onClose={() => setActivityLog(false)}/>
     <Modal open={mobileMenu} onClose={() => setMobileMenu(false)} title="Ваше пространство"><div className="mb-6"><Brand/></div>{navLinks(() => setMobileMenu(false))}{user ? <button onClick={() => { signOut(); setMobileMenu(false); }} className="btn btn-secondary mt-5 w-full">Выйти</button> : <Link href="/login" onClick={() => setMobileMenu(false)} className="btn btn-secondary mt-5 w-full">Войти</Link>}</Modal>
     <Modal open={about} onClose={() => setAbout(false)} title="Место для хороших идей" description="Локальный прототип pleep-peep по техническому заданию проекта.">
       <div className="space-y-4 text-[13px] leading-7 text-muted"><p>Исследуйте демонстрационную выборку, сравнивайте аккаунты и собирайте сценарии для своего контента.</p><div className="rounded-xl bg-canvas p-4"><p className="font-semibold text-ink">Всё под рукой</p><p>Все разделы, учебные показатели и шаблоны сценариев. Аккаунты социальных сетей не подключаются. Черновики сохраняются только в этом браузере.</p></div><p>Период учебной выборки: август — октябрь 2026. Новые аккаунты добавляются без метрик, пока нет исходных данных.</p></div>
       <button onClick={() => setAbout(false)} className="btn btn-primary mt-6 w-full">Понятно, начнём<Icon name="arrow-right" size={16}/></button>
-    </Modal>
-    <Modal open={search} onClose={() => setSearch(false)} title="Куда отправимся?">
-      <label className="sr-only" htmlFor="page-search">Поиск страницы</label><input id="page-search" className="input mb-4" placeholder="Найти страницу…" value={query} onChange={(event) => setQuery(event.target.value)}/>
-      <div className="space-y-2">{navigation.filter((item) => item.label.toLowerCase().includes(query.toLowerCase())).map((item) => <Link key={item.href} href={item.href} onClick={() => { setSearch(false); setQuery(""); }} className="flex items-center gap-3 rounded-xl bg-canvas p-4 hover:bg-soft"><Icon name={item.icon}/><span className="flex-1 text-sm">{item.label}</span><Icon name="arrow-right" size={16}/></Link>)}{!navigation.some((item) => item.label.toLowerCase().includes(query.toLowerCase())) && <p className="py-6 text-center text-sm text-muted">Такой страницы пока нет. Попробуйте «аналитика».</p>}</div>
     </Modal>
     {notification && <div role="status" className="fixed right-4 bottom-5 left-4 z-50 flex items-center gap-3 rounded-2xl bg-ink px-5 py-4 text-xs text-white shadow-xl sm:left-auto sm:max-w-md"><span className="text-[#afc799]"><Icon name="check" size={18}/></span><span className="flex-1">{notification.text}</span><button onClick={() => setNotification(null)} aria-label="Закрыть уведомление" className="ml-3 rounded p-1 text-white/60 hover:text-white"><Icon name="close" size={15}/></button></div>}
   </WorkspaceContext.Provider>;

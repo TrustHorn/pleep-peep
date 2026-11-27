@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   icons: { icon: "/pleep.svg" },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru" className="antialiased" data-scroll-behavior="smooth">
       <body><AppShell>{children}</AppShell></body>

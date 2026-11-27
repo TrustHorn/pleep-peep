@@ -102,6 +102,26 @@ export default function AiStudioPage() {
   const generationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeIdea = ideas[Math.min(selected, ideas.length - 1)] ?? initialIdeas[0];
 
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("pleep-inspiration-ref");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.topic) {
+          setBrief((prev) => ({
+            ...prev,
+            topic: parsed.topic,
+            hashtags: parsed.tags?.join(" ") || prev.hashtags,
+          }));
+          toast(`Тема из Доски вдохновения загружена: «${parsed.topic}»`);
+        }
+        localStorage.removeItem("pleep-inspiration-ref");
+      }
+    } catch {
+      // ignore
+    }
+  }, [setBrief, toast]);
+
   useEffect(() => () => {
     if (generationTimer.current) clearTimeout(generationTimer.current);
   }, []);

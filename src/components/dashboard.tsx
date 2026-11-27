@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { useWorkspace } from "./app-shell";
 import { useCompetitorAccounts } from "./competitor-context";
 import { EmptyState, Icon, Modal, PageHeading, Panel, PlatformBadge } from "./ui";
+import { TeamNotesModal } from "./team-notes-modal";
 import { demoVideos, type Video } from "@/lib/demo-data";
 import { dateRangeDays, filterVideosByDateRange, formatDate, formatDateRange, previousDateRange, shiftDate, summarizeVideos, type DateRange } from "@/lib/date-range";
 
@@ -69,6 +70,7 @@ export default function Dashboard() {
   const [accounts] = useCompetitorAccounts();
   const [metric, setMetric] = useState<"views" | "er">("views");
   const [selected, setSelected] = useState<number | null>(null);
+  const [notesTarget, setNotesTarget] = useState<{ id: string; title: string } | null>(null);
   const sourceVideos = demoVideos.filter((video) => accounts.some((account) => account.handle === video.account && account.platform === video.platform));
   const videos = filterVideosByDateRange(dateRange, sourceVideos);
   const totals = summarizeVideos(videos);
@@ -119,7 +121,16 @@ export default function Dashboard() {
     </div>
     <p className="mt-5 flex items-start gap-2 text-[9px] leading-5 text-[#969d8e]"><Icon name="info" size={13} className="mt-0.5 shrink-0"/><span>Все аккаунты и показатели вымышлены. ER = (лайки + комментарии + репосты + сохранения) / просмотры × 100%. Источник: учебная выборка, август — октябрь 2026.</span></p>
     <Modal open={selectedPublication !== null} onClose={() => setSelected(null)} title={selectedPublication?.title ?? "Публикация"} description="Карточка демонстрационной публикации">
-      {selectedPublication && <><div className="h-60 overflow-hidden rounded-2xl"><CoffeePoster variant={selectedPublication.variant}/></div><div className="mt-5 flex items-center justify-between"><PlatformBadge platform={selectedPublication.platform}/><span className="text-xs text-muted">{selectedPublication.account}</span></div><p className="mt-5 text-sm leading-7 text-muted">{selectedPublication.idea}</p><div className="mt-5 flex gap-6 rounded-xl bg-canvas p-4"><div><p className="text-[10px] text-muted">Просмотры</p><p className="mt-1 text-lg font-semibold">{selectedPublication.views}</p></div><div><p className="text-[10px] text-muted">Вовлечённость</p><p className="mt-1 text-lg font-semibold">{selectedPublication.er}</p></div></div><Link href="/ai-studio" onClick={() => setSelected(null)} className="btn btn-primary mt-6 w-full">Создать свою историю<Icon name="arrow-right" size={16}/></Link></>}
+      {selectedPublication && <><div className="h-60 overflow-hidden rounded-2xl"><CoffeePoster variant={selectedPublication.variant}/></div><div className="mt-5 flex items-center justify-between"><PlatformBadge platform={selectedPublication.platform}/><span className="text-xs text-muted">{selectedPublication.account}</span></div><p className="mt-5 text-sm leading-7 text-muted">{selectedPublication.idea}</p><div className="mt-5 flex gap-6 rounded-xl bg-canvas p-4"><div><p className="text-[10px] text-muted">Просмотры</p><p className="mt-1 text-lg font-semibold">{selectedPublication.views}</p></div><div><p className="text-[10px] text-muted">Вовлечённость</p><p className="mt-1 text-lg font-semibold">{selectedPublication.er}</p></div></div><div className="mt-6 flex flex-col gap-2.5"><button type="button" onClick={() => setNotesTarget({ id: selectedPublication.title, title: selectedPublication.title })} className="btn btn-secondary w-full"><Icon name="message" size={16}/>Заметки команды к публикации</button><Link href="/ai-studio" onClick={() => setSelected(null)} className="btn btn-primary w-full">Создать свою историю<Icon name="arrow-right" size={16}/></Link></div></>}
     </Modal>
+    {notesTarget && (
+      <TeamNotesModal
+        open={Boolean(notesTarget)}
+        onClose={() => setNotesTarget(null)}
+        targetId={notesTarget.id}
+        targetTitle={notesTarget.title}
+        toast={toast}
+      />
+    )}
   </>;
 }

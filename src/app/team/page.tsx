@@ -6,6 +6,8 @@ import { useAuth, useUserState } from "@/components/auth-context";
 import { Icon, Modal, PageHeading, Panel } from "@/components/ui";
 import { demoMembers, permissionMatrix, roles, type Member, type Role } from "@/lib/demo-data";
 
+import { ActivityLogModal } from "@/components/activity-log-modal";
+
 const accessLabel = (value: boolean | "own") => value === true ? "Да" : value === "own" ? "Свой" : "Нет";
 const accessStyle = (value: boolean | "own") => value === true ? "bg-[#edf4e9] text-positive" : value === "own" ? "bg-[#f4edda] text-[#8f793e]" : "bg-soft text-muted";
 
@@ -16,6 +18,7 @@ export default function TeamPage() {
   const [editing, setEditing] = useState<Member | null>(null);
   const [editError, setEditError] = useState("");
   const [open, setOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("Наблюдатель");
   const [error, setError] = useState("");
@@ -47,8 +50,10 @@ export default function TeamPage() {
 
   return <>
     <PageHeading eyebrow="СОВМЕСТНАЯ РАБОТА" title="Команда" description="Участники рабочего пространства и права доступа по ролям.">
+      <button className="btn btn-secondary text-xs" onClick={() => setLogOpen(true)}><Icon name="clock" size={15}/>Журнал действий</button>
       <button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="plus" size={17}/>Пригласить</button>
     </PageHeading>
+    <ActivityLogModal open={logOpen} onClose={() => setLogOpen(false)}/>
     <Panel className="overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-xs"><thead className="bg-canvas/60 text-[11px] text-muted"><tr>{["Участник", "Роль", "Проект", "Статус", ""].map((heading, i) => <th key={i} scope="col" className="px-5 py-3.5 font-medium">{heading || <span className="sr-only">Действия</span>}</th>)}</tr></thead>
       <tbody>{members.map((member) => <tr key={member.id} className="border-t border-border/80"><th scope="row" className="px-5 py-4 font-normal"><span className="block font-semibold">{member.name}</span><span className="text-[10px] text-muted">{member.email}</span></th><td className="px-5"><label className="sr-only" htmlFor={`role-${member.id}`}>Роль {member.name}</label><select id={`role-${member.id}`} className="input !w-auto !py-2 !text-xs" value={member.role} disabled={member.role === "Владелец"} onChange={(event) => { const next = event.target.value as Role; setMembers((previous) => previous.map((item) => item.id === member.id ? { ...item, role: next } : item)); toast(`Роль ${member.name}: ${next}`); }}>{roles.filter((item) => item !== "Владелец" || member.role === "Владелец").map((item) => <option key={item}>{item}</option>)}</select></td><td className="px-5 text-muted">{member.project}</td><td className="px-5"><span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${member.status === "Активен" ? "bg-[#edf4e9] text-positive" : "bg-[#f4edda] text-[#8f793e]"}`}>{member.status}</span></td><td className="px-5 text-right"><button className="btn btn-ghost !min-h-8 !px-2.5 !py-1.5 !text-[11px]" aria-label={`Редактировать ${member.name}`} onClick={() => { setEditing({ ...member }); setEditError(""); }}><Icon name="edit" size={14}/></button>{member.role !== "Владелец" && <button className="btn btn-ghost !min-h-8 !px-2.5 !py-1.5 !text-[11px]" aria-label={`Удалить ${member.name}`} onClick={() => { setMembers((previous) => previous.filter((item) => item.id !== member.id)); toast(`${member.name} убран из команды`); }}><Icon name="trash" size={14}/></button>}</td></tr>)}</tbody></table></div></Panel>
     <Panel className="mt-6 overflow-hidden"><div className="border-b border-border px-5 py-4"><h2 className="text-base font-semibold tracking-tight">Матрица прав доступа</h2><p className="mt-1 text-[10px] text-muted">«Свой» — в пределах назначенного проекта.</p></div>

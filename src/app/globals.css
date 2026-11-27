@@ -13,6 +13,18 @@
 }
 
 :root { color-scheme: light; }
+:root[data-theme="dark"],
+.dark {
+  color-scheme: dark;
+  --color-ink: #f2f5ee;
+  --color-muted: #9ba197;
+  --color-accent: #f08363;
+  --color-border: #2e352d;
+  --color-canvas: #151814;
+  --color-surface: #1d221c;
+  --color-soft: #262c24;
+  --color-positive: #68a576;
+}
 * { -webkit-tap-highlight-color: transparent; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); font-size: 14px; }
@@ -22,6 +34,7 @@ button:not(:disabled), select { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
 button, input, select, textarea { font: inherit; }
 ::selection { background: #f9d7c6; color: #252a24; }
+.dark ::selection { background: #733c2a; color: #f2f5ee; }
 
 @layer components {
   .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold transition-all duration-150; }
@@ -37,11 +50,15 @@ button, input, select, textarea { font: inherit; }
 .page-enter { animation: page-in .35s ease-out both; }
 .sidebar-link { transition: background-color .16s, color .16s; }
 .sidebar-link[aria-current="page"] { background: #fae9e0; color: #bd5738; }
-.modal { width: min(620px, calc(100vw - 32px)); max-height: min(88dvh, 900px); margin: auto; border: 0; padding: 0; border-radius: 24px; background: white; color: #252a24; box-shadow: 0 30px 100px #17201230; }
+.dark .sidebar-link[aria-current="page"] { background: #3b251d; color: #f08363; }
+.modal { width: min(620px, calc(100vw - 32px)); max-height: min(88dvh, 900px); margin: auto; border: 0; padding: 0; border-radius: 24px; background: var(--color-surface); color: var(--color-ink); box-shadow: 0 30px 100px #17201230; }
+.dark .modal { box-shadow: 0 30px 100px #00000099; }
 .modal::backdrop { background: #20271f66; backdrop-filter: blur(4px); }
+.dark .modal::backdrop { background: #00000088; }
 .modal[open] { animation: page-in .2s ease-out; }
 .stat-sparkline { overflow: visible; }
 .scrollbar-soft { scrollbar-width: thin; scrollbar-color: #d1d7ca transparent; }
+.dark .scrollbar-soft { scrollbar-color: #3e483c transparent; }
 .chart-line { stroke-dasharray: 1400; stroke-dashoffset: 0; animation: draw-line 1.3s ease-out; }
 @keyframes page-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes draw-line { from { stroke-dashoffset: 1400; } to { stroke-dashoffset: 0; } }
