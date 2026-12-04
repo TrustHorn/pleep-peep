@@ -65,6 +65,6 @@ export default function HashtagsPage() {
           <Link href="/ai-studio" className="mt-4 flex items-center justify-between text-xs font-semibold text-[#8a704e]">Использовать в AI-студии<Icon name="arrow-up-right" size={15}/></Link></Panel>
       </div>
     </div>
-    <p className="mt-5 flex items-start gap-2 text-[10px] leading-5 text-[#969d8e]"><Icon name="info" size={13} className="mt-0.5 shrink-0"/>Рекомендации основаны на демонстрационной выборке, а не на знании внутренних механизмов продвижения платформ. Наборы и выбранные хештеги сохраняются в этом браузере для вашего аккаунта.</p>
+    <p className="mt-5 flex items-start gap-2 text-[10px] leading-5 text-[#969d8e]"><Icon name="info" size={13} className="mt-0.5 shrink-0"/>Рекомендации основаны на демонстрационной выборке, а не на знании внутренних механизмов продвижения платформ. Наборы и выбранные хештеги сохраняются в вашем аккаунте.</p>
   </>;
 }

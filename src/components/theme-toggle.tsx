@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { Icon } from "./ui";
-import { useBrowserReady, useBrowserState } from "@/lib/browser-storage";
+import { useUserState } from "./auth-context";
+import { useBrowserReady } from "@/lib/browser-storage";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -29,7 +30,7 @@ function applyTheme(theme: Theme) {
 
 export function ThemeToggle() {
   const ready = useBrowserReady();
-  const [theme, setTheme] = useBrowserState<Theme>("theme", "light");
+  const [theme, setTheme] = useUserState<Theme>("theme", "dark");
 
   useEffect(() => {
     if (ready) {

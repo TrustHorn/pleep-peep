@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useWorkspace } from "@/components/app-shell";
 import { useUserState } from "@/components/auth-context";
+import type { InspirationReference } from "@/lib/inspiration-data";
 import { EmptyState, Icon, Modal, PageHeading, Panel, PlatformBadge } from "@/components/ui";
 import { useStudioDrafts, type Brief, type Draft, type Idea } from "@/lib/studio-drafts";
 
@@ -98,29 +99,17 @@ export default function AiStudioPage() {
   const [drafts, setDrafts] = useStudioDrafts();
   const [draftId, setDraftId] = useUserState<string | null>("studio-draft-id", null);
   const [saved, setSaved] = useUserState("studio-saved", false);
+  const [inspirationReference, setInspirationReference] = useUserState<InspirationReference | null>("inspiration-reference", null);
   const [editing, setEditing] = useState(false);
   const generationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeIdea = ideas[Math.min(selected, ideas.length - 1)] ?? initialIdeas[0];
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("pleep-inspiration-ref");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.topic) {
-          setBrief((prev) => ({
-            ...prev,
-            topic: parsed.topic,
-            hashtags: parsed.tags?.join(" ") || prev.hashtags,
-          }));
-          toast(`Тема из Доски вдохновения загружена: «${parsed.topic}»`);
-        }
-        localStorage.removeItem("pleep-inspiration-ref");
-      }
-    } catch {
-      // ignore
-    }
-  }, [setBrief, toast]);
+    if (!inspirationReference) return;
+    setBrief((prev) => ({ ...prev, topic: inspirationReference.topic, hashtags: inspirationReference.tags.join(" ") || prev.hashtags }));
+    setInspirationReference(null);
+    toast(`Тема из Доски вдохновения загружена: «${inspirationReference.topic}»`);
+  }, [inspirationReference, setBrief, setInspirationReference, toast]);
 
   useEffect(() => () => {
     if (generationTimer.current) clearTimeout(generationTimer.current);

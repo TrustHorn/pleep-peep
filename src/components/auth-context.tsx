@@ -1,13 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { useBrowserState, useStorageError } from "@/lib/browser-storage";
+import { readBrowserValue, setStorageError, useBrowserState, useStorageError, writeBrowserValue } from "@/lib/browser-storage";
 import { authErrorMessage, supabase, supabaseConfigured } from "@/lib/supabase";
 
-export type LocalUser = { id: string; name: string; email: string; language: string; createdAt: string };
+export type LocalUser = { id: string; name: string; email: string; language: string; avatarUrl: string | null; createdAt: string };
 type Profile = Pick<LocalUser, "name" | "email" | "language">;
-type ProfileRow = { display_name: string; email: string; language: string };
+type ProfileRow = { display_name: string; email: string; language: string; avatar_url?: string | null };
 type AuthState = {
   user: LocalUser | null;
   ready: boolean;
@@ -17,9 +17,12 @@ type AuthState = {
   logout: () => Promise<void>;
   /** emailPending: на новую почту отправлено письмо, пока действует старая. */
   updateProfile: (profile: Profile) => Promise<{ emailPending: boolean }>;
+  updateAvatar: (file: File) => Promise<void>;
 };
 const AuthContext = createContext<AuthState | null>(null);
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
+const hydratedKeys = new Set<string>();
+const pendingValues = new Map<string, unknown>();
 
 function validateProfile({ name, email }: Profile) {
   if (name.trim().length < 2) throw new Error("Имя — не менее 2 символов.");
@@ -51,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    supabase.from("profiles").select("display_name, email, language").eq("id", userId).maybeSingle()
+    supabase.from("profiles").select("display_name, email, language, avatar_url").eq("id", userId).maybeSingle()
       .then(({ data }) => { if (active && data) setProfile(data as ProfileRow); });
     return () => { active = false; };
   }, [userId]);
@@ -64,8 +67,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {
       id: authUser.id,
       name: profile?.display_name || meta || email.split("@")[0] || "Пользователь",
-      email: profile?.email || email,
+      email,
       language: profile?.language ?? "ru",
+      avatarUrl: profile?.avatar_url ?? null,
       createdAt: authUser.created_at,
     };
   }, [authUser, profile]);
@@ -100,9 +104,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) throw new Error("Войдите, чтобы изменить профиль аккаунта.");
     validateProfile(next);
     const email = normalizeEmail(next.email);
-    const { error } = await supabase.from("profiles").update({ display_name: next.name.trim(), language: next.language }).eq("id", user.id);
+    const { error } = await supabase.from("profiles").upsert({ id: user.id, display_name: next.name.trim(), email: user.email, language: next.language }, { onConflict: "id" });
     if (error) throw new Error(authErrorMessage(error));
-    setProfile((previous) => ({ display_name: next.name.trim(), language: next.language, email: previous?.email ?? user.email }));
+    setProfile((previous) => ({ display_name: next.name.trim(), language: next.language, email: previous?.email ?? user.email, avatar_url: previous?.avatar_url ?? user.avatarUrl }));
     let emailPending = false;
     if (email !== normalizeEmail(user.email)) {
       const { error: emailError } = await supabase.auth.updateUser({ email });
@@ -112,7 +116,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { emailPending };
   }
 
-  return <AuthContext.Provider value={{ user, ready: ready || !supabaseConfigured, register, login, logout, updateProfile }}>{children}</AuthContext.Provider>;
+  async function updateAvatar(file: File) {
+    if (!user) throw new Error("Войдите, чтобы изменить аватар.");
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) throw new Error("Поддерживаются изображения JPEG, PNG, WebP и GIF.");
+    if (file.size > 5 * 1024 * 1024) throw new Error("Размер изображения не должен превышать 5 МБ.");
+    const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/gif" ? "gif" : "jpg";
+    const path = `${user.id}/avatar-${Date.now()}.${extension}`;
+    const { error: uploadError } = await supabase.storage.from("profile-avatars").upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
+    if (uploadError) throw new Error(authErrorMessage(uploadError));
+    const { data } = supabase.storage.from("profile-avatars").getPublicUrl(path);
+    const avatarUrl = data.publicUrl;
+    const { error } = await supabase.from("profiles").upsert({ id: user.id, display_name: user.name, email: user.email, language: user.language, avatar_url: avatarUrl }, { onConflict: "id" });
+    if (error) throw new Error(authErrorMessage(error));
+    setProfile((previous) => ({ display_name: previous?.display_name ?? user.name, email: previous?.email ?? user.email, language: previous?.language ?? user.language, avatar_url: avatarUrl }));
+  }
+
+  return <AuthContext.Provider value={{ user, ready: ready || !supabaseConfigured, register, login, logout, updateProfile, updateAvatar }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
@@ -123,7 +142,57 @@ export function useAuth() {
 
 export function useUserState<T>(key: string, initial: T) {
   const { user } = useAuth();
-  return useBrowserState<T>(`user:${user?.id ?? "demo"}:${key}`, initial);
+  const localKey = `user:${user?.id ?? "demo"}:${key}`;
+  const [value, setValue] = useBrowserState<T>(localKey, initial);
+  const ownerId = user?.id;
+  const initialRef = useRef(initial);
+
+  useEffect(() => { initialRef.current = initial; }, [key, initial]);
+
+  useEffect(() => {
+    if (!ownerId || !supabaseConfigured) return;
+    let active = true;
+    const syncKey = `${ownerId}:${key}`;
+    supabase.from("user_data").select("value").eq("user_id", ownerId).eq("key", key).maybeSingle()
+      .then(async ({ data, error }) => {
+        if (error) throw error;
+        if (!active) return;
+        if (pendingValues.has(syncKey)) {
+          const pending = pendingValues.get(syncKey);
+          const { error: saveError } = await supabase.from("user_data").upsert({ user_id: ownerId, key, value: pending, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });
+          if (saveError) throw saveError;
+        } else if (data) {
+          writeBrowserValue(localKey, data.value as T);
+        } else {
+          const legacyValue = readBrowserValue(localKey, initialRef.current);
+          const { error: saveError } = await supabase.from("user_data").upsert({ user_id: ownerId, key, value: legacyValue }, { onConflict: "user_id,key" });
+          if (saveError) throw saveError;
+        }
+        if (active) { pendingValues.delete(syncKey); hydratedKeys.add(syncKey); setStorageError(""); }
+      })
+      .then(undefined, () => { if (active) setStorageError("Не удалось синхронизировать данные с Supabase. Проверьте подключение и примените миграцию supabase/migrations/202612040001_user_profiles_and_data.sql. Изменения пока сохранены локально."); });
+    return () => { active = false; };
+  }, [ownerId, key, localKey]);
+
+  const setSyncedValue = useCallback<Dispatch<SetStateAction<T>>>((update) => {
+    const current = readBrowserValue(localKey, initial);
+    const next = typeof update === "function" ? (update as (value: T) => T)(current) : update;
+    setValue(next);
+    if (!ownerId || !supabaseConfigured) return;
+    const syncKey = `${ownerId}:${key}`;
+    if (!hydratedKeys.has(syncKey)) {
+      pendingValues.set(syncKey, next);
+      return;
+    }
+    pendingValues.set(syncKey, next);
+    void supabase.from("user_data").upsert({ user_id: ownerId, key, value: next, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" })
+      .then(({ error }) => {
+        if (!error && pendingValues.get(syncKey) === next) pendingValues.delete(syncKey);
+        setStorageError(error ? "Не удалось сохранить данные в Supabase. Проверьте подключение и настройки доступа." : "");
+      });
+  }, [initial, key, localKey, ownerId, setValue]);
+
+  return [value, setSyncedValue] as [T, Dispatch<SetStateAction<T>>];
 }
 
 export function StorageNotice() {

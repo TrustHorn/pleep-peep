@@ -2,17 +2,16 @@
 
 import { useState, type FormEvent } from "react";
 import { useWorkspace } from "@/components/app-shell";
-import { useAuth } from "@/components/auth-context";
+import { useAuth, useUserState } from "@/components/auth-context";
 import { SupportThread, TicketStatusBadge } from "@/components/support-thread";
 import { EmptyState, Icon, Modal, Panel } from "@/components/ui";
-import { useBrowserState } from "@/lib/browser-storage";
 import { initialSupportTickets, supportDate, ticketStatuses, type SupportTicket, type TicketStatus } from "@/lib/support";
 
 export function SupportInbox() {
   const { toast } = useWorkspace();
   const { user, ready } = useAuth();
-  const [tickets, setTickets] = useBrowserState<SupportTicket[]>("support-tickets", initialSupportTickets);
-  const [drafts, setDrafts] = useBrowserState<Record<string, string>>("support-reply-drafts", {});
+  const [tickets, setTickets] = useUserState<SupportTicket[]>("support-tickets", initialSupportTickets);
+  const [drafts, setDrafts] = useUserState<Record<string, string>>("support-reply-drafts", {});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<TicketStatus | "Все">("Все");
   const [error, setError] = useState("");

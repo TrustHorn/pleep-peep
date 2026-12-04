@@ -37,6 +37,10 @@ export function readBrowserValue<T>(key: string, initial: T): T {
   return parse(readRaw(key), initial);
 }
 
+export function hasBrowserValue(key: string) {
+  return readRaw(key) !== null;
+}
+
 /** Strict write for account operations: callers must handle storage failures. */
 export function writeBrowserValue<T>(key: string, value: T) {
   localStorage.setItem(PREFIX + key, JSON.stringify(value));
@@ -51,6 +55,11 @@ export function useBrowserReady() {
 
 export function useStorageError() {
   return useSyncExternalStore(subscribe, () => storageError, () => "");
+}
+
+export function setStorageError(message: string) {
+  storageError = message;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
 /** SSR-safe state, shared between routes and tabs without overwriting saved data on mount. */

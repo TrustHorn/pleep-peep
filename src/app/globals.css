@@ -25,6 +25,17 @@
   --color-soft: #262c24;
   --color-positive: #68a576;
 }
+.dark .bg-white { background-color: var(--color-surface) !important; }
+.dark .bg-white\/80 { background-color: color-mix(in srgb, var(--color-surface) 90%, transparent) !important; }
+.dark .bg-white\/90 { background-color: color-mix(in srgb, var(--color-surface) 90%, transparent) !important; }
+.dark .bg-\[\#f4f0e7\] { background-color: #28251f !important; }
+.dark .bg-\[\#fcf0e6\] { background-color: #30251e !important; }
+.dark .text-\[\#897460\] { color: #c3a98e !important; }
+.dark .text-\[\#737b70\] { color: var(--color-muted) !important; }
+.dark .text-\[\#989e93\] { color: var(--color-muted) !important; }
+.dark [class*="bg-[#"] { background-color: var(--color-soft) !important; }
+.dark [class*="border-[#"] { border-color: var(--color-border) !important; }
+.dark [class*="text-[#"] { color: color-mix(in srgb, var(--color-ink) 72%, var(--color-muted)) !important; }
 * { -webkit-tap-highlight-color: transparent; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); font-size: 14px; }
@@ -39,9 +50,9 @@ button, input, select, textarea { font: inherit; }
 @layer components {
   .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold transition-all duration-150; }
   .btn-primary { @apply bg-ink text-white hover:bg-[#3e493b] active:scale-[.98]; }
-  .btn-secondary { @apply border border-border bg-white text-ink hover:border-[#b9c1b4] hover:bg-canvas; }
+  .btn-secondary { @apply border border-border bg-surface text-ink hover:border-[#b9c1b4] hover:bg-canvas; }
   .btn-ghost { @apply text-muted hover:bg-soft hover:text-ink; }
-  .input { @apply w-full rounded-xl border border-border bg-white px-3.5 py-3 text-[13px] text-ink transition-colors placeholder:text-[#a0a59d] hover:border-[#c7cdc1] focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15; }
+  .input { @apply w-full rounded-xl border border-border bg-surface px-3.5 py-3 text-[13px] text-ink transition-colors placeholder:text-[#a0a59d] hover:border-[#c7cdc1] focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15; }
   .field-label { @apply mb-2 block text-xs font-semibold text-ink; }
   .badge { @apply inline-flex items-center gap-1.5 rounded-full bg-soft px-2.5 py-1 text-[10px] font-semibold text-muted; }
   .section-kicker { @apply text-[10px] font-bold uppercase tracking-[.15em] text-muted; }

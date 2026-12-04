@@ -17,6 +17,8 @@ export type InspirationCard = {
   tags: string[];
 };
 
+export type InspirationReference = { topic: string; hook: string; whyItWorked: string; tags: string[] };
+
 export const initialInspirations: InspirationCard[] = [
   {
     id: "insp-1",

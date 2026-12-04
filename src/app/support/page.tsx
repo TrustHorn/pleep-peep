@@ -5,22 +5,22 @@ import { useWorkspace } from "@/components/app-shell";
 import { useAuth } from "@/components/auth-context";
 import { SupportThread, TicketStatusBadge } from "@/components/support-thread";
 import { EmptyState, Icon, PageHeading, Panel } from "@/components/ui";
-import { useBrowserState } from "@/lib/browser-storage";
+import { useUserState } from "@/components/auth-context";
 import { initialSupportTickets, supportDate, type SupportTicket } from "@/lib/support";
 
 const faq = [
   { q: "Откуда берутся данные?", a: "В прототипе — из демонстрационной выборки. Подключения к TikTok и Instagram нет." },
   { q: "Как считается ER?", a: "(лайки + комментарии + репосты + сохранения) / база × 100%. База — просмотры или подписчики, её можно выбрать в «Аналитике»." },
   { q: "Гарантирует ли платформа просмотры?", a: "Нет. Алгоритмы соцсетей закрыты, мы анализируем только наблюдаемые закономерности." },
-  { q: "Где сохраняются мои данные?", a: "Аккаунт, проекты, изменения и обращения с ответами сохраняются в этом браузере. После перезагрузки они останутся; в другом браузере или после очистки данных сайта они недоступны." },
+  { q: "Где сохраняются мои данные?", a: "Данные аккаунта и рабочего пространства сохраняются в Supabase и доступны после входа с любого устройства." },
 ];
 
 export default function SupportPage() {
   const { toast } = useWorkspace();
   const { user, ready } = useAuth();
   const authorId = user?.id ?? "demo";
-  const [tickets, setTickets] = useBrowserState<SupportTicket[]>("support-tickets", initialSupportTickets);
-  const [form, setForm] = useBrowserState(`support-draft:${authorId}`, { subject: "", topic: "Вопрос", message: "" });
+  const [tickets, setTickets] = useUserState<SupportTicket[]>("support-tickets", initialSupportTickets);
+  const [form, setForm] = useUserState(`support-draft:${authorId}`, { subject: "", topic: "Вопрос", message: "" });
   const [error, setError] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const myTickets = tickets.filter((ticket) => ticket.authorId === authorId);
@@ -46,7 +46,7 @@ export default function SupportPage() {
           <div><label htmlFor="ticket-message" className="field-label">Сообщение</label><textarea id="ticket-message" rows={5} className="input" value={form.message} onChange={(event) => { setForm({ ...form, message: event.target.value }); setError(""); }}/></div>
           {error && <p role="alert" className="rounded-xl bg-[#fff0eb] px-3 py-2 text-xs text-[#ad503b]">{error}</p>}
           <button type="submit" disabled={!ready} className="btn btn-primary w-full disabled:opacity-50">Отправить</button>
-          <p className="text-[10px] leading-5 text-muted">Обращение и ответы доступны в этом браузере в разделах «Поддержка» и «Администрирование».</p>
+          <p className="text-[10px] leading-5 text-muted">Обращение сохранится в вашем аккаунте.</p>
         </form></Panel>
       <div className="space-y-5">
         <Panel className="p-6"><h2 className="text-base font-semibold tracking-tight">Мои обращения</h2>

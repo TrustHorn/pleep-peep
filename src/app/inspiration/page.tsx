@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Icon, PageHeading, Panel, PlatformBadge, Modal } from "@/components/ui";
 import { useUserState } from "@/components/auth-context";
 import { useWorkspace } from "@/components/app-shell";
-import { initialInspirations, type InspirationCard } from "@/lib/inspiration-data";
+import { initialInspirations, type InspirationCard, type InspirationReference } from "@/lib/inspiration-data";
 import { compactNumber, downloadText } from "@/lib/demo-data";
 import { TeamNotesModal } from "@/components/team-notes-modal";
 
@@ -15,6 +15,7 @@ export default function InspirationPage() {
   const router = useRouter();
   const { toast } = useWorkspace();
   const [cards, setCards] = useUserState<InspirationCard[]>("inspiration-cards", initialInspirations);
+  const [, setAiReference] = useUserState<InspirationReference | null>("inspiration-reference", null);
 
   const [activeCategory, setActiveCategory] = useState<string>("Все");
   const [searchQuery, setSearchQuery] = useState("");
@@ -45,18 +46,7 @@ export default function InspirationPage() {
   }, [cards, activeCategory, searchQuery]);
 
   function handleSendToAiStudio(item: InspirationCard) {
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem("pleep-inspiration-ref", JSON.stringify({
-          topic: item.suggestedTopic,
-          hook: item.hook,
-          whyItWorked: item.whyItWorked,
-          tags: item.tags,
-        }));
-      } catch {
-        // ignore
-      }
-    }
+    setAiReference({ topic: item.suggestedTopic, hook: item.hook, whyItWorked: item.whyItWorked, tags: item.tags });
     toast(`Референс «${item.title}» перенесён в AI-студию`);
     router.push("/ai-studio");
   }
