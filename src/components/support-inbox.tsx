@@ -6,12 +6,13 @@ import { useAuth } from "@/components/auth-context";
 import { SupportThread, TicketStatusBadge } from "@/components/support-thread";
 import { EmptyState, Icon, Modal, Panel } from "@/components/ui";
 import { useBrowserState } from "@/lib/browser-storage";
-import { initialSupportTickets, supportDate, ticketStatuses, type SupportTicket, type TicketStatus } from "@/lib/support";
+import { supportDate, ticketStatuses, type TicketStatus } from "@/lib/support";
+import { useSupportTickets } from "@/lib/support-cloud";
 
 export function SupportInbox() {
   const { toast } = useWorkspace();
   const { user, ready } = useAuth();
-  const [tickets, setTickets] = useBrowserState<SupportTicket[]>("support-tickets", initialSupportTickets);
+  const { tickets, update, loading, isAdmin, cloud, error: loadError } = useSupportTickets();
   const [drafts, setDrafts] = useBrowserState<Record<string, string>>("support-reply-drafts", {});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<TicketStatus | "Все">("Все");
@@ -20,29 +21,37 @@ export function SupportInbox() {
   const visible = tickets.filter((ticket) => filter === "Все" || ticket.status === filter);
   const openCount = tickets.filter((ticket) => ticket.status !== "Решено").length;
 
-  function updateStatus(status: TicketStatus) {
+  async function updateStatus(status: TicketStatus) {
     if (!selected) return;
-    setTickets((previous) => previous.map((ticket) => ticket.id === selected.id ? { ...ticket, status, updatedAt: new Date().toISOString() } : ticket));
-    toast(`Статус обращения: ${status.toLowerCase()}`);
+    try {
+      await update(selected.id, (ticket) => ({ ...ticket, status, updatedAt: new Date().toISOString() }));
+      toast(`Статус обращения: ${status.toLowerCase()}`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Не удалось изменить статус."); }
   }
 
-  function reply(event: FormEvent<HTMLFormElement>) {
+  async function reply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || !ready) return;
     const message = (drafts[selected.id] ?? "").trim();
     if (!message) { setError("Введите ответ пользователю."); return; }
     const now = new Date().toISOString();
     const response = { id: crypto.randomUUID(), authorName: user?.name ?? "Администратор", message, createdAt: now };
-    setTickets((previous) => previous.map((ticket) => ticket.id === selected.id ? {
-      ...ticket,
-      status: ticket.status === "Открыто" ? "В работе" : ticket.status,
-      updatedAt: now,
-      replies: [...ticket.replies, response],
-    } : ticket));
+    try {
+      await update(selected.id, (ticket) => ({
+        ...ticket,
+        status: ticket.status === "Открыто" ? "В работе" : ticket.status,
+        updatedAt: now,
+        replies: [...ticket.replies, response],
+      }));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Не удалось отправить ответ."); return; }
     setDrafts((previous) => { const next = { ...previous }; delete next[selected.id]; return next; });
     setError("");
     toast("Ответ сохранён и доступен пользователю в разделе «Поддержка»");
   }
+
+  if (cloud && !loading && !isAdmin) return <Panel className="mt-5 p-6"><h2 className="text-base font-semibold tracking-tight">Обращения в поддержку</h2><p className="mt-2 text-xs leading-6 text-muted">Входящие обращения видят только администраторы. Свои обращения и ответы на них доступны в разделе «Поддержка».</p></Panel>;
+  if (cloud && loading) return <Panel className="mt-5 p-6"><p className="text-xs text-muted">Загружаем обращения…</p></Panel>;
+  if (loadError) return <Panel className="mt-5 p-6"><p role="alert" className="text-xs text-[#ad503b]">{loadError}</p></Panel>;
 
   return <>
     <Panel className="mt-5 p-6">

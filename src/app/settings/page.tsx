@@ -33,7 +33,7 @@ export default function SettingsPage() {
   }
 
   return <>
-    <PageHeading eyebrow="ВАШЕ ПРОСТРАНСТВО" title="Настройки" description="Профиль, параметры проекта и уведомления. Изменения сохраняются в этом браузере, отдельно для каждого аккаунта."/>
+    <PageHeading eyebrow="ВАШЕ ПРОСТРАНСТВО" title="Настройки" description="Профиль, параметры проекта и уведомления. После входа изменения сохраняются в вашем аккаунте и доступны на любом устройстве."/>
     <div className="grid gap-5 xl:grid-cols-2">
       <Panel className="p-6"><h2 className="text-base font-semibold tracking-tight">Профиль</h2>
         <form onSubmit={saveProfile} className="mt-5 space-y-4" noValidate>
@@ -44,7 +44,7 @@ export default function SettingsPage() {
           <button type="submit" className="btn btn-primary">Сохранить профиль</button>
         </form></Panel>
       <Panel className="p-6"><h2 className="text-base font-semibold tracking-tight">Проект по умолчанию</h2>
-        <form onSubmit={(event) => { event.preventDefault(); if (!project.name.trim()) { toast("Введите название проекта"); return; } setSavedProject({ ...project, name: project.name.trim(), niche: project.niche.trim() }); toast("Настройки проекта сохранены в браузере"); }} className="mt-5 space-y-4">
+        <form onSubmit={(event) => { event.preventDefault(); if (!project.name.trim()) { toast("Введите название проекта"); return; } setSavedProject({ ...project, name: project.name.trim(), niche: project.niche.trim() }); toast("Настройки проекта сохранены"); }} className="mt-5 space-y-4">
           <div><label htmlFor="set-project" className="field-label">Название</label><input id="set-project" className="input" value={project.name} onChange={(event) => setProject({ ...project, name: event.target.value })}/></div>
           <div><label htmlFor="set-niche" className="field-label">Ниша</label><input id="set-niche" className="input" value={project.niche} onChange={(event) => setProject({ ...project, niche: event.target.value })}/></div>
           <div className="grid grid-cols-2 gap-3"><div><label htmlFor="set-base" className="field-label">База ER</label><select id="set-base" className="input" value={project.base} onChange={(event) => setProject({ ...project, base: event.target.value })}><option value="views">Просмотры</option><option value="followers">Подписчики</option></select></div><div><label htmlFor="set-period" className="field-label">Период</label><select id="set-period" className="input" value={project.period} onChange={(event) => setProject({ ...project, period: event.target.value })}><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select></div></div>

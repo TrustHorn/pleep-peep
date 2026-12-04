@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { useBrowserState, useStorageError } from "@/lib/browser-storage";
+import { clearBrowserPrefix, readBrowserValue, useBrowserState, useStorageError } from "@/lib/browser-storage";
+import { flushCloudSaves, loadCloudData, queueCloudSave, resetCloudState, seedCloudKey, useCloudSyncError, useCloudSynced } from "@/lib/cloud-sync";
 import { authErrorMessage, supabase, supabaseConfigured } from "@/lib/supabase";
 
 export type LocalUser = { id: string; name: string; email: string; language: string; createdAt: string };
@@ -56,6 +57,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, [userId]);
 
+  // Данные пользователя (проекты, конкуренты, календарь и т.д.) подтягиваются из Supabase при входе
+  // и при возврате на вкладку, чтобы изменения с другого устройства появлялись без перезагрузки.
+  const cloudSynced = useCloudSynced(userId);
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    void loadCloudData(userId);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") void flushCloudSaves(userId);
+      else if (active) void loadCloudData(userId);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onVisibility);
+    return () => { active = false; document.removeEventListener("visibilitychange", onVisibility); window.removeEventListener("online", onVisibility); };
+  }, [userId]);
+
   const authUser = session?.user;
   const user: LocalUser | null = useMemo(() => {
     if (!authUser) return null;
@@ -92,16 +109,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
+    const id = userId;
+    if (id) await flushCloudSaves(id); // не теряем последние изменения
     const { error } = await supabase.auth.signOut();
     if (error) throw new Error(authErrorMessage(error));
+    if (id) { resetCloudState(id); clearBrowserPrefix(`user:${id}:`); } // на общем устройстве данные не остаются
   }
 
   async function updateProfile(next: Profile) {
     if (!user) throw new Error("Войдите, чтобы изменить профиль аккаунта.");
     validateProfile(next);
     const email = normalizeEmail(next.email);
-    const { error } = await supabase.from("profiles").update({ display_name: next.name.trim(), language: next.language }).eq("id", user.id);
+    const { data: updated, error } = await supabase.from("profiles")
+      .update({ display_name: next.name.trim(), language: next.language }).eq("id", user.id).select("id");
     if (error) throw new Error(authErrorMessage(error));
+    if (!updated?.length) {
+      // Строки профиля ещё нет (например, аккаунт создан до появления таблицы) — создаём.
+      const { error: insertError } = await supabase.from("profiles")
+        .insert({ id: user.id, display_name: next.name.trim(), email: user.email, language: next.language });
+      if (insertError) throw new Error(authErrorMessage(insertError));
+    }
     setProfile((previous) => ({ display_name: next.name.trim(), language: next.language, email: previous?.email ?? user.email }));
     let emailPending = false;
     if (email !== normalizeEmail(user.email)) {
@@ -112,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { emailPending };
   }
 
-  return <AuthContext.Provider value={{ user, ready: ready || !supabaseConfigured, register, login, logout, updateProfile }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, ready: (ready || !supabaseConfigured) && (!userId || cloudSynced), register, login, logout, updateProfile }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
@@ -121,12 +148,35 @@ export function useAuth() {
   return value;
 }
 
-export function useUserState<T>(key: string, initial: T) {
-  const { user } = useAuth();
-  return useBrowserState<T>(`user:${user?.id ?? "demo"}:${key}`, initial);
+/**
+ * Состояние пользователя. Без входа (демо) живёт только в браузере; после входа каждое изменение
+ * дополнительно сохраняется в Supabase (таблица user_data), а при первом входе в БД создаются стартовые данные.
+ */
+export function useUserState<T>(key: string, initial: T): [T, Dispatch<SetStateAction<T>>] {
+  const { user, ready } = useAuth();
+  const userId = user?.id;
+  const storageKey = `user:${userId ?? "demo"}:${key}`;
+  const [value, setLocal] = useBrowserState<T>(storageKey, initial);
+  const initialRef = useRef(initial);
+  useEffect(() => { initialRef.current = initial; });
+
+  useEffect(() => {
+    if (userId && ready) seedCloudKey(userId, key, initialRef.current);
+  }, [userId, ready, key]);
+
+  const setValue = useCallback<Dispatch<SetStateAction<T>>>((update) => {
+    const current = readBrowserValue<T>(storageKey, initialRef.current);
+    const next = typeof update === "function" ? (update as (value: T) => T)(current) : update;
+    setLocal(next);
+    if (userId) queueCloudSave(userId, key, next);
+  }, [storageKey, userId, key, setLocal]);
+
+  return [value, setValue];
 }
 
 export function StorageNotice() {
-  const error = useStorageError();
+  const storageError = useStorageError();
+  const syncError = useCloudSyncError();
+  const error = storageError || syncError;
   return error ? <div role="alert" className="fixed right-4 bottom-24 left-4 z-50 rounded-xl border border-[#e0b59d] bg-[#fff0eb] p-4 text-sm text-[#853f2e] lg:left-[250px]">{error}</div> : null;
 }

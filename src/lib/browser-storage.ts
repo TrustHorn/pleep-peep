@@ -45,6 +45,19 @@ export function writeBrowserValue<T>(key: string, value: T) {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+/** Удаляет из браузера все ключи с данным префиксом (например, кэш пользователя при выходе). */
+export function clearBrowserPrefix(prefix: string) {
+  try {
+    const full = PREFIX + prefix;
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const name = localStorage.key(i);
+      if (name?.startsWith(full)) localStorage.removeItem(name);
+    }
+    for (const key of [...memory.keys()]) if (key.startsWith(prefix)) memory.delete(key);
+  } catch { /* хранилище недоступно */ }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
 export function useBrowserReady() {
   return useSyncExternalStore(subscribe, () => true, () => false);
 }

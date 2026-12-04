@@ -7,7 +7,7 @@ import { useBrowserState } from "@/lib/browser-storage";
 
 const services = [
   { name: "Веб-интерфейс", state: "ok", note: "Статическая сборка" },
-  { name: "API и база данных", state: "off", note: "Не подключены (прототип)" },
+  { name: "API и база данных", state: "ok", note: "Supabase: вход, данные, поддержка" },
   { name: "Очередь фоновых задач", state: "off", note: "Не подключена" },
   { name: "AI-обработка", state: "off", note: "Демо-шаблоны вместо LLM" },
 ];
@@ -25,7 +25,7 @@ export default function AdminPage() {
 
   return <>
     <PageHeading eyebrow="СЛУЖЕБНЫЙ РАЗДЕЛ" title="Администрирование" description="Обращения в поддержку, состояние сервиса, доступ пользователей и журнал действий."/>
-    <div role="note" className="mb-5 flex items-start gap-3 rounded-2xl border border-[#f1ddce] bg-[#fcf0e6] p-4 text-xs leading-6 text-[#897460]"><Icon name="shield" size={17} className="mt-1 shrink-0"/>Учебный раздел доступен всем. Обращения, ответы и настройки сохраняются в этом браузере. Управление доступом пользователей демонстрационное.</div>
+    <div role="note" className="mb-5 flex items-start gap-3 rounded-2xl border border-[#f1ddce] bg-[#fcf0e6] p-4 text-xs leading-6 text-[#897460]"><Icon name="shield" size={17} className="mt-1 shrink-0"/>Обращения и ответы хранятся в Supabase: входящие видят только администраторы (таблица app_admins). Управление доступом пользователей и журнал действий демонстрационные.</div>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{services.map((service) => <Panel key={service.name} className="p-5"><div className="flex items-center gap-2 text-xs font-semibold"><span className={`h-2 w-2 rounded-full ${service.state === "ok" ? "bg-positive" : "bg-[#c9cfc1]"}`}/>{service.name}</div><p className="mt-3 text-[11px] text-muted">{service.note}</p></Panel>)}</div>
     <SupportInbox/>
     <div className="mt-5 grid gap-5 xl:grid-cols-2">
