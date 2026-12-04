@@ -32,7 +32,7 @@ export default function TeamPage() {
     setOpen(false); setEmail(""); setRole("Наблюдатель"); setError("");
   }
 
-  function saveMember(event: FormEvent<HTMLFormElement>) {
+  async function saveMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editing) return;
     const name = editing.name.trim();
@@ -41,7 +41,7 @@ export default function TeamPage() {
     if (!/^\S+@\S+\.\S+$/.test(email)) { setEditError("Введите корректный адрес почты."); return; }
     if (members.some((member) => member.id !== editing.id && member.email.trim().toLowerCase() === email)) { setEditError("Эта почта уже есть в команде."); return; }
     if (editing.role === "Владелец" && user) {
-      try { updateProfile({ name, email, language: user.language }); }
+      try { await updateProfile({ name, email, language: user.language }); }
       catch (cause) { setEditError(cause instanceof Error ? cause.message : "Не удалось сохранить профиль."); return; }
     }
     setMembers((previous) => previous.map((member) => member.id === editing.id ? { ...member, name, email } : member));

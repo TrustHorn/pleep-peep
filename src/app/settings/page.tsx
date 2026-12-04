@@ -17,16 +17,18 @@ export default function SettingsPage() {
   const [notify, setNotify] = useUserState("notifications", { reports: true, comments: false, team: true });
   const [error, setError] = useState("");
 
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (profile.name.trim().length < 2) { setError("Имя — не менее 2 символов."); return; }
     if (!/^\S+@\S+\.\S+$/.test(profile.email.trim())) { setError("Введите корректный адрес почты."); return; }
     const clean = { ...profile, name: profile.name.trim(), email: profile.email.trim().toLowerCase() };
     try {
-      if (user) updateProfile(clean);
+      let emailPending = false;
+      if (user) ({ emailPending } = await updateProfile(clean));
       else setSavedProfile(clean);
-      setMembers((members) => members.map((member) => member.role === "Владелец" ? { ...member, name: clean.name, email: clean.email } : member));
-      setProfile(clean); setError(""); toast("Профиль сохранён в браузере");
+      setMembers((members) => members.map((member) => member.role === "Владелец" ? { ...member, name: clean.name, email: emailPending && user ? user.email : clean.email } : member));
+      setProfile(emailPending && user ? { ...clean, email: user.email } : clean); setError("");
+      toast(emailPending ? "Профиль сохранён. Подтвердите новую почту по ссылке из письма." : user ? "Профиль сохранён в аккаунте" : "Профиль сохранён в браузере");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Не удалось сохранить профиль."); }
   }
 

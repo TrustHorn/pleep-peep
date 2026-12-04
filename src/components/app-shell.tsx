@@ -77,9 +77,9 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
   if (!ready) return <p role="status" className="p-8 text-sm text-muted">Загружаем ваше пространство…</p>;
   if (isAuth) return <>{children}</>;
   const initials = user ? user.name.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase() : "SC";
-  function signOut() {
-    try { logout(); }
-    catch { toast("Не удалось выйти: браузер запретил изменение хранилища."); }
+  async function signOut() {
+    try { await logout(); }
+    catch (cause) { toast(cause instanceof Error ? cause.message : "Не удалось выйти из аккаунта."); }
   }
 
   const navLinks = (close?: () => void) => <nav aria-label="Главная навигация" className="space-y-1.5">{navigation.map((item) =>
