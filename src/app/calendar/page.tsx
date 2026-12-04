@@ -23,7 +23,7 @@ const EMPTY_STATUSES: Record<string, string> = {};
 
 /** Единственный источник правды об утверждении — видеостудия: для записи с черновиком «Согласовано» вычисляется из его статуса. */
 function syncWithVideoStudio(item: CalendarItem, draftIds: Set<string>, statuses: Record<string, string>): CalendarItem {
-  if (!item.draftId || !draftIds.has(item.draftId) || item.status === "Опубликовано") return item;
+  if (!item.draftId || !draftIds.has(item.draftId)) return item;
   const approved = statuses[item.draftId] === "Утверждён";
   const reached = allStatuses.indexOf(item.status) >= allStatuses.indexOf("Согласовано");
   if (approved) return reached ? item : { ...item, status: "Согласовано" };
