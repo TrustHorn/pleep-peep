@@ -14,6 +14,8 @@ export type CalendarItem = {
   tags: string[];
   approvedBy?: string;
   approvedAt?: string;
+  /** Черновик из AI-студии. Если задан, утверждение берётся из видеостудии (`video-statuses`). */
+  draftId?: string;
 };
 
 export const statusColors: Record<ContentStatus, { bg: string; text: string; border: string }> = {

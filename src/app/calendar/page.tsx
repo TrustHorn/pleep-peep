@@ -14,14 +14,33 @@ import {
 import { initialActivities, type ActivityEntry } from "@/lib/activity-log";
 import { TeamNotesModal } from "@/components/team-notes-modal";
 import { demoMembers, downloadText } from "@/lib/demo-data";
+import { useStudioDrafts } from "@/lib/studio-drafts";
 
 const daysOfWeek = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 const allStatuses: ContentStatus[] = ["Идея", "Сценарий", "Съёмка", "Согласовано", "Опубликовано"];
 
+const EMPTY_STATUSES: Record<string, string> = {};
+
+/** Единственный источник правды об утверждении — видеостудия: для записи с черновиком «Согласовано» вычисляется из его статуса. */
+function syncWithVideoStudio(item: CalendarItem, draftIds: Set<string>, statuses: Record<string, string>): CalendarItem {
+  if (!item.draftId || !draftIds.has(item.draftId) || item.status === "Опубликовано") return item;
+  const approved = statuses[item.draftId] === "Утверждён";
+  const reached = allStatuses.indexOf(item.status) >= allStatuses.indexOf("Согласовано");
+  if (approved) return reached ? item : { ...item, status: "Согласовано" };
+  return reached ? { ...item, status: "Съёмка" } : item;
+}
+
 export default function CalendarPage() {
   const { user } = useAuth();
   const { toast } = useWorkspace();
-  const [items, setItems] = useUserState<CalendarItem[]>("content-calendar", initialCalendarItems);
+  const [storedItems, setItems] = useUserState<CalendarItem[]>("content-calendar", initialCalendarItems);
+  const [videoStatuses] = useUserState<Record<string, string>>("video-statuses", EMPTY_STATUSES);
+  const [drafts] = useStudioDrafts();
+  const items = useMemo(() => {
+    const ids = new Set(drafts.map((draft) => draft.id));
+    return storedItems.map((item) => syncWithVideoStudio(item, ids, videoStatuses));
+  }, [storedItems, drafts, videoStatuses]);
+  const draftState = (item: CalendarItem) => !item.draftId || !drafts.some((draft) => draft.id === item.draftId) ? null : videoStatuses[item.draftId] === "Утверждён";
   const [, setActivities] = useUserState<ActivityEntry[]>("activity-log", initialActivities);
 
   const [currentYear, setCurrentYear] = useState(2026);
@@ -139,12 +158,23 @@ export default function CalendarPage() {
     toast("Ролик успешно запланирован в календаре");
   }
 
+  function linkDraft(item: CalendarItem, draftId: string) {
+    const value = draftId || undefined;
+    setItems((prev) => prev.map((it) => it.id === item.id ? { ...it, draftId: value } : it));
+    const ids = new Set(drafts.map((draft) => draft.id));
+    setSelectedItem((prev) => prev ? syncWithVideoStudio({ ...prev, draftId: value }, ids, videoStatuses) : null);
+  }
+
   function handleStatusChange(item: CalendarItem, newStatus: ContentStatus) {
+    if (draftState(item) === false && (newStatus === "Согласовано" || newStatus === "Опубликовано")) {
+      toast("Сначала утвердите связанный черновик в видеостудии");
+      return;
+    }
     const isApproving = newStatus === "Согласовано";
     const authorName = user?.name || "Айдана Серикова";
     const authorRole = "Владелец";
 
-    const updated = items.map((it) => {
+    setItems((prev) => prev.map((it) => {
       if (it.id === item.id) {
         return {
           ...it,
@@ -154,9 +184,8 @@ export default function CalendarPage() {
         };
       }
       return it;
-    });
+    }));
 
-    setItems(updated);
     if (selectedItem?.id === item.id) {
       setSelectedItem((prev) => (prev ? { ...prev, status: newStatus } : null));
     }
@@ -436,6 +465,7 @@ export default function CalendarPage() {
                 {allStatuses.map((st) => (
                   <button
                     key={st}
+                    disabled={draftState(selectedItem) === false && (st === "Согласовано" || st === "Опубликовано")}
                     onClick={() => handleStatusChange(selectedItem, st)}
                     className={`btn text-xs ${
                       selectedItem.status === st
@@ -448,6 +478,16 @@ export default function CalendarPage() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div>
+              <label htmlFor="cal-draft" className="mb-2 block text-[11px] font-semibold uppercase text-muted">Черновик из AI-студии</label>
+              <select id="cal-draft" className="input" value={selectedItem.draftId && drafts.some((draft) => draft.id === selectedItem.draftId) ? selectedItem.draftId : ""} onChange={(event) => linkDraft(selectedItem, event.target.value)}>
+                <option value="">Без привязки</option>
+                {drafts.map((draft) => <option key={draft.id} value={draft.id}>{draft.ideas[draft.selected]?.title ?? "Черновик"} · {videoStatuses[draft.id] ?? "Черновик"}</option>)}
+              </select>
+              {draftState(selectedItem) === false && <p className="mt-2 text-[11px] leading-5 text-muted">Пока черновик не утверждён в видеостудии, статусы «Согласовано» и «Опубликовано» недоступны.</p>}
+              {draftState(selectedItem) === true && <p className="mt-2 text-[11px] leading-5 text-muted">Черновик утверждён в видеостудии — статус «Согласовано» выставлен автоматически.</p>}
             </div>
 
             {/* Быстрые действия: заметки команды и удаление */}
