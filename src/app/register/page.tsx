@@ -44,7 +44,7 @@ export default function RegisterPage() {
       <div><label htmlFor="reg-password" className="field-label">Пароль</label><input id="reg-password" type="password" autoComplete="new-password" className="input" value={form.password} onChange={(event) => update({ password: event.target.value })} required/></div>
       <div><label htmlFor="reg-repeat" className="field-label">Повторите пароль</label><input id="reg-repeat" type="password" autoComplete="new-password" className="input" value={form.repeat} onChange={(event) => update({ repeat: event.target.value })} required/></div>
       <label className="flex items-start gap-2.5 text-xs leading-5 text-muted"><input type="checkbox" className="mt-1" checked={form.agree} onChange={(event) => update({ agree: event.target.checked })}/>Понимаю, что это учебный прототип с демонстрационными данными. Не указываю в нём чувствительную информацию.</label>
-      {error && <p role="alert" className="rounded-xl bg-[#fff0eb] px-3 py-2 text-xs leading-relaxed text-[#ad503b]">{error}</p>}
+      {error && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-xs leading-relaxed text-danger">{error}</p>}
       <button type="submit" disabled={busy || !ready} className="btn btn-primary w-full">{busy ? "Создаём…" : "Создать аккаунт"}<Icon name="arrow-right" size={16}/></button>
     </form>
   </AuthCard>;

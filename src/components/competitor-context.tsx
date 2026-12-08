@@ -23,7 +23,7 @@ export const initialAccounts: Account[] = [
   { id: "2", name: "Daily Brew", handle: "daily.brew", platform: "TikTok", followers: 24600, videos: 35, views: 624000, interactions: 51168, growth: 24.8, initials: "db", color: "bg-[#e3e9df] text-[#4b6044]", category: "Кофе и повседневность" },
   { id: "3", name: "Bean & Co.", handle: "bean.and.co", platform: "Instagram", followers: 51400, videos: 21, views: 382000, interactions: 23200, growth: 12.4, initials: "b.", color: "bg-[#f7e5dd] text-[#a56249]", category: "Обжарочная и кофейня" },
   { id: "4", name: "Drip Stories", handle: "drip.stories", platform: "TikTok", followers: 18200, videos: 25, views: 268000, interactions: 18500, growth: 9.2, initials: "ds", color: "bg-[#e3e9e9] text-[#526b6a]", category: "Кофейная культура" },
-  { id: "5", name: "Mood Espresso", handle: "mood.espresso", platform: "Instagram", followers: 12900, videos: 18, views: 152000, interactions: 8400, growth: 6.9, initials: "m", color: "bg-[#f4edda] text-[#8f793e]", category: "Городская кофейня" },
+  { id: "5", name: "Mood Espresso", handle: "mood.espresso", platform: "Instagram", followers: 12900, videos: 18, views: 152000, interactions: 8400, growth: 6.9, initials: "m", color: "bg-warning-soft text-warning", category: "Городская кофейня" },
 ];
 
 type AccountsState = [Account[], Dispatch<SetStateAction<Account[]>>];

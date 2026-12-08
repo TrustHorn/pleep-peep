@@ -332,8 +332,8 @@ export default function CalendarPage() {
                 } ${col.bg} ${col.border}`}
               >
                 <div className="flex items-center justify-between">
-                  <span className={`text-[11px] font-semibold ${col.text}`}>{st}</span>
-                  <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${col.text}`}>{count}</span>
+                  <span className={`text-xs font-semibold ${col.text}`}>{st}</span>
+                  <span className={`rounded-full px-1.5 py-0.2 text-xs font-bold ${col.text}`}>{count}</span>
                 </div>
               </div>
             );
@@ -343,7 +343,7 @@ export default function CalendarPage() {
 
       {/* Календарная сетка */}
       <Panel className="overflow-hidden p-0">
-        <div className="grid grid-cols-7 border-b border-border bg-soft/60 text-center text-[11px] font-bold uppercase tracking-wider text-muted">
+        <div className="grid grid-cols-7 border-b border-border bg-soft/60 text-center text-xs font-bold uppercase tracking-wider text-muted">
           {daysOfWeek.map((d) => (
             <div key={d} className="py-2.5">
               {d}
@@ -392,13 +392,13 @@ export default function CalendarPage() {
                       <div
                         key={item.id}
                         onClick={() => setSelectedItem(item)}
-                        className={`cursor-pointer rounded-lg border p-1.5 text-[11px] transition-all hover:scale-[1.01] hover:shadow-xs ${col.bg} ${col.border}`}
+                        className={`cursor-pointer rounded-lg border p-1.5 text-xs transition-all hover:scale-[1.01] hover:shadow-xs ${col.bg} ${col.border}`}
                       >
                         <div className="flex items-center gap-1">
                           <PlatformBadge platform={item.platform} compact />
                           <span className={`truncate font-semibold ${col.text}`}>{item.title}</span>
                         </div>
-                        <div className="mt-1 flex items-center justify-between text-[9px] text-muted">
+                        <div className="mt-1 flex items-center justify-between text-[11px] text-muted">
                           <span>{item.time || item.status}</span>
                           <span>{item.assignee.split(" ")[0]}</span>
                         </div>
@@ -431,7 +431,7 @@ export default function CalendarPage() {
                 {selectedItem.status}
               </span>
               {selectedItem.approvedBy && (
-                <span className="flex items-center gap-1 rounded bg-[#edf6f2] px-2 py-0.5 text-[10px] font-semibold text-[#2e7456]">
+                <span className="flex items-center gap-1 rounded bg-[#edf6f2] px-2 py-0.5 text-xs font-semibold text-[#2e7456]">
                   <Icon name="check" size={12} />
                   Согласовано: {selectedItem.approvedBy}
                 </span>
@@ -440,18 +440,18 @@ export default function CalendarPage() {
 
             {selectedItem.description && (
               <div>
-                <p className="text-[11px] font-semibold uppercase text-muted">Описание и тезисы</p>
+                <p className="text-xs font-semibold uppercase text-muted">Описание и тезисы</p>
                 <p className="mt-1 text-xs leading-relaxed text-ink">{selectedItem.description}</p>
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-4 text-xs">
               <div className="rounded-xl bg-canvas p-3">
-                <span className="text-[10px] text-muted">Ответственный</span>
+                <span className="text-xs text-muted">Ответственный</span>
                 <p className="mt-1 font-semibold text-ink">{selectedItem.assignee}</p>
               </div>
               <div className="rounded-xl bg-canvas p-3">
-                <span className="text-[10px] text-muted">Теги</span>
+                <span className="text-xs text-muted">Теги</span>
                 <p className="mt-1 font-semibold text-ink">
                   {selectedItem.tags.length ? selectedItem.tags.join(" ") : "—"}
                 </p>
@@ -460,7 +460,7 @@ export default function CalendarPage() {
 
             {/* Изменение статуса пайплайна */}
             <div>
-              <p className="mb-2 text-[11px] font-semibold uppercase text-muted">Сменить статус публикации</p>
+              <p className="mb-2 text-xs font-semibold uppercase text-muted">Сменить статус публикации</p>
               <div className="flex flex-wrap gap-1.5">
                 {allStatuses.map((st) => (
                   <button
@@ -481,13 +481,13 @@ export default function CalendarPage() {
             </div>
 
             <div>
-              <label htmlFor="cal-draft" className="mb-2 block text-[11px] font-semibold uppercase text-muted">Черновик из AI-студии</label>
+              <label htmlFor="cal-draft" className="mb-2 block text-xs font-semibold uppercase text-muted">Черновик из AI-студии</label>
               <select id="cal-draft" className="input" value={selectedItem.draftId && drafts.some((draft) => draft.id === selectedItem.draftId) ? selectedItem.draftId : ""} onChange={(event) => linkDraft(selectedItem, event.target.value)}>
                 <option value="">Без привязки</option>
                 {drafts.map((draft) => <option key={draft.id} value={draft.id}>{draft.ideas[draft.selected]?.title ?? "Черновик"} · {videoStatuses[draft.id] ?? "Черновик"}</option>)}
               </select>
-              {draftState(selectedItem) === false && <p className="mt-2 text-[11px] leading-5 text-muted">Пока черновик не утверждён в видеостудии, статусы «Согласовано» и «Опубликовано» недоступны.</p>}
-              {draftState(selectedItem) === true && <p className="mt-2 text-[11px] leading-5 text-muted">Черновик утверждён в видеостудии — статус «Согласовано» выставлен автоматически.</p>}
+              {draftState(selectedItem) === false && <p className="mt-2 text-xs leading-5 text-muted">Пока черновик не утверждён в видеостудии, статусы «Согласовано» и «Опубликовано» недоступны.</p>}
+              {draftState(selectedItem) === true && <p className="mt-2 text-xs leading-5 text-muted">Черновик утверждён в видеостудии — статус «Согласовано» выставлен автоматически.</p>}
             </div>
 
             {/* Быстрые действия: заметки команды и удаление */}

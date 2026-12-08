@@ -227,7 +227,7 @@ export default function ComparePage() {
                 <div className="flex items-center justify-between sm:justify-start sm:gap-3">
                   <span className="text-xs font-semibold text-ink sm:text-sm">{row.valA}</span>
                   {aWins && (
-                    <span className="rounded-full bg-[#edf6f2] px-2 py-0.5 text-[10px] font-bold text-[#2e7456]">
+                    <span className="rounded-full bg-[#edf6f2] px-2 py-0.5 text-xs font-bold text-[#2e7456]">
                       Лидер
                     </span>
                   )}
@@ -236,7 +236,7 @@ export default function ComparePage() {
                 <div className="flex items-center justify-between sm:justify-start sm:gap-3">
                   <span className="text-xs font-semibold text-ink sm:text-sm">{row.valB}</span>
                   {bWins && (
-                    <span className="rounded-full bg-[#edf6f2] px-2 py-0.5 text-[10px] font-bold text-[#2e7456]">
+                    <span className="rounded-full bg-[#edf6f2] px-2 py-0.5 text-xs font-bold text-[#2e7456]">
                       Лидер
                     </span>
                   )}

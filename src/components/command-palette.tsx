@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Icon, Modal } from "./ui";
 import { useCompetitorAccounts } from "./competitor-context";
+import { useAuth } from "./auth-context";
 
 type CommandItem = {
   id: string;
@@ -27,6 +28,7 @@ export function CommandPalette({
   onOpenActivity?: () => void;
 }) {
   const [accounts] = useCompetitorAccounts();
+  const { user } = useAuth();
   const [query, setQuery] = useState("");
 
   const staticItems: CommandItem[] = [
@@ -92,7 +94,7 @@ export function CommandPalette({
     href: `/compare?a=${acc.id}`,
   }));
 
-  const allItems = [...staticItems, ...competitorItems];
+  const allItems = [...staticItems.filter((item) => item.id !== "admin" || user?.role === "admin"), ...competitorItems];
   const filtered = query.trim()
     ? allItems.filter((i) => i.label.toLowerCase().includes(query.toLowerCase()))
     : allItems;
@@ -117,7 +119,7 @@ export function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <kbd className="absolute right-3.5 top-3 rounded border border-border bg-soft px-1.5 py-0.5 text-[10px] font-semibold text-muted">
+          <kbd className="absolute right-3.5 top-3 rounded border border-border bg-soft px-1.5 py-0.5 text-xs font-semibold text-muted">
             Esc
           </kbd>
         </div>
@@ -133,7 +135,7 @@ export function CommandPalette({
               if (catItems.length === 0) return null;
               return (
                 <div key={cat} className="space-y-1.5">
-                  <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-muted">{cat}</p>
+                  <p className="px-2 text-xs font-bold uppercase tracking-wider text-muted">{cat}</p>
                   <div className="space-y-1">
                     {catItems.map((item) => {
                       if (item.action) {
@@ -148,7 +150,7 @@ export function CommandPalette({
                             </span>
                             <span className="flex-1 font-medium">{item.label}</span>
                             {item.badge && (
-                              <span className="rounded bg-accent/10 px-1.5 py-0.5 text-[9px] font-bold text-accent">
+                              <span className="rounded bg-accent/10 px-1.5 py-0.5 text-[11px] font-bold text-accent">
                                 {item.badge}
                               </span>
                             )}
@@ -168,7 +170,7 @@ export function CommandPalette({
                           </span>
                           <span className="flex-1 font-medium">{item.label}</span>
                           {item.badge && (
-                            <span className="rounded bg-[#e1e8d9] px-1.5 py-0.5 text-[9px] font-bold text-[#5c774a]">
+                            <span className="rounded bg-[#e1e8d9] px-1.5 py-0.5 text-[11px] font-bold text-[#5c774a]">
                               {item.badge}
                             </span>
                           )}
@@ -183,11 +185,11 @@ export function CommandPalette({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border pt-3 text-[11px] text-muted">
+        <div className="flex items-center justify-between border-t border-border pt-3 text-xs text-muted">
           <span>Навигация и быстрый поиск</span>
           <span className="flex items-center gap-1">
-            <kbd className="rounded border border-border bg-soft px-1.5 py-0.5 text-[10px]">Ctrl</kbd>+
-            <kbd className="rounded border border-border bg-soft px-1.5 py-0.5 text-[10px]">K</kbd> для вызова в любой момент
+            <kbd className="rounded border border-border bg-soft px-1.5 py-0.5 text-xs">Ctrl</kbd>+
+            <kbd className="rounded border border-border bg-soft px-1.5 py-0.5 text-xs">K</kbd> для вызова в любой момент
           </span>
         </div>
       </div>

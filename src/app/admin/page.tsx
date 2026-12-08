@@ -1,39 +1,76 @@
 "use client";
 
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { useWorkspace } from "@/components/app-shell";
-import { useUserState } from "@/components/auth-context";
+import { useAuth, type UserRole } from "@/components/auth-context";
 import { SupportInbox } from "@/components/support-inbox";
-import { Icon, PageHeading, Panel } from "@/components/ui";
+import { EmptyState, Icon, PageHeading, Panel } from "@/components/ui";
+import { supabase, supabaseConfigured } from "@/lib/supabase";
+
+type ProfileListItem = { id: string; display_name: string; email: string; role: UserRole; created_at?: string };
 
 const services = [
-  { name: "Веб-интерфейс", state: "ok", note: "Статическая сборка" },
-  { name: "API и база данных", state: "off", note: "Не подключены (прототип)" },
-  { name: "Очередь фоновых задач", state: "off", note: "Не подключена" },
-  { name: "AI-обработка", state: "off", note: "Демо-шаблоны вместо LLM" },
+  { name: "Веб-интерфейс", ok: true, note: "Статическая сборка на GitHub Pages" },
+  { name: "Аккаунты и база данных", ok: supabaseConfigured, note: supabaseConfigured ? "Supabase: вход, профили, синхронизация" : "Supabase не настроен" },
+  { name: "Обращения в поддержку", ok: supabaseConfigured, note: supabaseConfigured ? "Общая таблица в Supabase" : "Нужен Supabase" },
+  { name: "AI-обработка", ok: false, note: "Демо-шаблоны вместо LLM" },
 ];
-const auditLog = [
-  { at: "30 окт, 14:12", actor: "Айдана С.", action: "Экспортировала AI Summary" },
-  { at: "30 окт, 11:03", actor: "Тимур А.", action: "Добавил конкурента @drip.stories" },
-  { at: "29 окт, 17:45", actor: "Мадина К.", action: "Запустила анализ хештегов" },
-  { at: "27 окт, 09:20", actor: "Айдана С.", action: "Пригласила участника (Арман Ж.)" },
-];
+
+function useProfiles(enabled: boolean) {
+  const [profiles, setProfiles] = useState<ProfileListItem[]>([]);
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    if (!enabled) return;
+    const { data, error: loadError } = await supabase.from("profiles").select("id, display_name, email, role, created_at").order("created_at", { ascending: true });
+    if (loadError) { setError("Не удалось загрузить пользователей. Примените миграцию 202612080001_roles_and_support.sql."); return; }
+    setProfiles((data ?? []).map((row) => ({ ...row, role: row.role === "admin" ? "admin" : "user" }) as ProfileListItem));
+    setError("");
+  }, [enabled]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+  return { profiles, error, reload: load };
+}
 
 export default function AdminPage() {
   const { toast } = useWorkspace();
-  const [maintenance, setMaintenance] = useUserState("admin-maintenance", false);
-  const [users, setUsers] = useUserState("admin-users", [{ id: "u1", name: "Айдана Серикова", role: "Владелец", blocked: false }, { id: "u2", name: "Тимур Ахметов", role: "SMM-специалист", blocked: false }, { id: "u3", name: "Мадина Касымова", role: "Аналитик", blocked: false }]);
+  const { user, ready } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const { profiles, error, reload } = useProfiles(isAdmin);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function toggleRole(profile: ProfileListItem) {
+    const role: UserRole = profile.role === "admin" ? "user" : "admin";
+    setBusyId(profile.id);
+    const { error: updateError } = await supabase.from("profiles").update({ role }).eq("id", profile.id);
+    setBusyId(null);
+    if (updateError) { toast("Не удалось изменить роль."); return; }
+    toast(role === "admin" ? `${profile.display_name}: назначен администратором` : `${profile.display_name}: права администратора сняты`);
+    await reload();
+  }
+
+  if (!ready) return <p role="status" className="text-sm text-muted">Проверяем доступ…</p>;
+  if (!user || user.role !== "admin") return <>
+    <PageHeading eyebrow="СЛУЖЕБНЫЙ РАЗДЕЛ" title="Администрирование" description="Раздел доступен только администраторам."/>
+    <Panel className="p-6"><EmptyState title="Нет доступа" description={user ? "У вашего аккаунта нет роли администратора. Её может выдать другой администратор." : "Войдите в аккаунт администратора."}>
+      {user ? <Link href="/support" className="btn btn-secondary mt-4">Написать в поддержку</Link> : <Link href="/login" className="btn btn-primary mt-4">Войти</Link>}
+    </EmptyState></Panel>
+  </>;
 
   return <>
-    <PageHeading eyebrow="СЛУЖЕБНЫЙ РАЗДЕЛ" title="Администрирование" description="Обращения в поддержку, состояние сервиса, доступ пользователей и журнал действий."/>
-    <div role="note" className="mb-5 flex items-start gap-3 rounded-2xl border border-[#f1ddce] bg-[#fcf0e6] p-4 text-xs leading-6 text-[#897460]"><Icon name="shield" size={17} className="mt-1 shrink-0"/>Учебный раздел доступен всем. Данные сохраняются в текущем аккаунте; управление доступом пользователей демонстрационное.</div>
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{services.map((service) => <Panel key={service.name} className="p-5"><div className="flex items-center gap-2 text-xs font-semibold"><span className={`h-2 w-2 rounded-full ${service.state === "ok" ? "bg-positive" : "bg-[#c9cfc1]"}`}/>{service.name}</div><p className="mt-3 text-[11px] text-muted">{service.note}</p></Panel>)}</div>
+    <PageHeading eyebrow="СЛУЖЕБНЫЙ РАЗДЕЛ" title="Администрирование" description="Обращения в поддержку, состояние сервиса и роли пользователей."/>
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{services.map((service) => <Panel key={service.name} className="p-5"><div className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden className={`h-2 w-2 rounded-full ${service.ok ? "bg-positive" : "bg-[#c9cfc1]"}`}/>{service.name}</div><p className="mt-3 text-xs text-muted">{service.note}</p></Panel>)}</div>
     <SupportInbox/>
-    <div className="mt-5 grid gap-5 xl:grid-cols-2">
-      <Panel className="p-6"><h2 className="text-base font-semibold tracking-tight">Пользователи</h2>
-        <ul className="mt-4 divide-y divide-border">{users.map((user) => <li key={user.id} className="flex items-center justify-between gap-3 py-3.5 text-xs"><span><span className="block font-semibold">{user.name}</span><span className="text-[10px] text-muted">{user.role}</span></span>{user.role === "Владелец" ? <span className="badge">Владелец</span> : <button className="btn btn-secondary !min-h-8 !px-3 !py-1.5 !text-[11px]" onClick={() => { setUsers((previous) => previous.map((item) => item.id === user.id ? { ...item, blocked: !item.blocked } : item)); toast(user.blocked ? `${user.name}: доступ возвращён` : `${user.name}: доступ закрыт`); }}>{user.blocked ? "Вернуть доступ" : "Закрыть доступ"}</button>}</li>)}</ul></Panel>
-      <Panel className="p-6"><h2 className="text-base font-semibold tracking-tight">Журнал действий</h2>
-        <ul className="mt-4 divide-y divide-border">{auditLog.map((entry) => <li key={entry.at + entry.action} className="py-3.5 text-xs"><p className="text-[10px] text-muted">{entry.at} · {entry.actor}</p><p className="mt-1">{entry.action}</p></li>)}</ul></Panel>
-      <Panel className="p-6 xl:col-span-2"><div className="flex items-center justify-between gap-4"><div><h2 className="text-base font-semibold tracking-tight">Режим обслуживания</h2><p className="mt-1 text-[11px] text-muted">Показывает пользователям уведомление о технических работах.</p></div><button role="switch" aria-checked={maintenance} aria-label="Режим обслуживания" onClick={() => { setMaintenance(!maintenance); toast(!maintenance ? "Режим обслуживания включён (демо)" : "Режим обслуживания выключен"); }} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${maintenance ? "bg-accent" : "bg-[#d1d7ca]"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${maintenance ? "left-[22px]" : "left-0.5"}`}/></button></div></Panel>
-    </div>
+    <Panel className="mt-5 p-6">
+      <div className="flex items-center justify-between gap-4"><h2 className="text-base font-semibold tracking-tight">Пользователи</h2><span className="text-xs text-muted">{profiles.length} всего</span></div>
+      {error ? <p role="alert" className="mt-4 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p> :
+        <ul className="mt-4 divide-y divide-border">{profiles.map((profile) => <li key={profile.id} className="flex items-center justify-between gap-3 py-3.5 text-sm">
+          <span className="min-w-0"><span className="block truncate font-semibold">{profile.display_name || "Без имени"}{profile.id === user.id ? " (вы)" : ""}</span><span className="block truncate text-xs text-muted">{profile.email} · {profile.role === "admin" ? "Администратор" : "Пользователь"}</span></span>
+          {profile.id === user.id ? <span className="badge"><Icon name="shield" size={13}/>Администратор</span> :
+            <button className="btn btn-secondary !min-h-8 !px-3 !py-1.5 !text-xs" disabled={busyId === profile.id} onClick={() => void toggleRole(profile)}>{profile.role === "admin" ? "Снять админа" : "Сделать админом"}</button>}
+        </li>)}</ul>}
+    </Panel>
   </>;
 }

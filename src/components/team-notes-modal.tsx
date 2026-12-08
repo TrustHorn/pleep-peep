@@ -106,14 +106,14 @@ export function TeamNotesModal({
               <div key={note.id} className="rounded-xl border border-border bg-canvas p-3.5 text-xs">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-soft text-[10px] font-bold text-ink">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-soft text-xs font-bold text-ink">
                       {note.author.slice(0, 2).toUpperCase()}
                     </span>
                     <span className="font-semibold text-ink">{note.author}</span>
-                    <span className="rounded bg-soft px-1.5 py-0.5 text-[9px] text-muted">{note.authorRole}</span>
+                    <span className="rounded bg-soft px-1.5 py-0.5 text-[11px] text-muted">{note.authorRole}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-muted">{note.createdAt}</span>
+                    <span className="text-xs text-muted">{note.createdAt}</span>
                     <button
                       onClick={() => handleDelete(note.id)}
                       className="text-muted hover:text-accent"

@@ -40,12 +40,12 @@ export function ActivityLogModal({ open, onClose }: { open: boolean; onClose: ()
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <p className="font-semibold text-ink">{act.title}</p>
-                  <span className="text-[10px] text-muted">
+                  <span className="text-xs text-muted">
                     {act.date} в {act.time}
                   </span>
                 </div>
-                {act.details && <p className="mt-1 text-[11px] leading-relaxed text-muted">{act.details}</p>}
-                <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[10px]">
+                {act.details && <p className="mt-1 text-xs leading-relaxed text-muted">{act.details}</p>}
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-xs">
                   <span className="text-muted">
                     {act.author} · <span className="font-medium text-ink">{act.authorRole}</span>
                   </span>

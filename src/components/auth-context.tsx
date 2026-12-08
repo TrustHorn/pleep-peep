@@ -5,9 +5,10 @@ import type { Session } from "@supabase/supabase-js";
 import { readBrowserValue, setStorageError, useBrowserState, useStorageError, writeBrowserValue } from "@/lib/browser-storage";
 import { authErrorMessage, supabase, supabaseConfigured } from "@/lib/supabase";
 
-export type LocalUser = { id: string; name: string; email: string; language: string; avatarUrl: string | null; createdAt: string };
+export type UserRole = "user" | "admin";
+export type LocalUser = { id: string; name: string; email: string; language: string; avatarUrl: string | null; role: UserRole; createdAt: string };
 type Profile = Pick<LocalUser, "name" | "email" | "language">;
-type ProfileRow = { display_name: string; email: string; language: string; avatar_url?: string | null };
+type ProfileRow = { display_name: string; email: string; language: string; avatar_url?: string | null; role?: string | null };
 type AuthState = {
   user: LocalUser | null;
   ready: boolean;
@@ -54,7 +55,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    supabase.from("profiles").select("display_name, email, language, avatar_url").eq("id", userId).maybeSingle()
+    // select("*"): колонка role появляется только после второй миграции, запрос не должен падать без неё.
+    supabase.from("profiles").select("*").eq("id", userId).maybeSingle()
       .then(({ data }) => { if (active && data) setProfile(data as ProfileRow); });
     return () => { active = false; };
   }, [userId]);
@@ -70,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email,
       language: profile?.language ?? "ru",
       avatarUrl: profile?.avatar_url ?? null,
+      role: profile?.role === "admin" ? "admin" : "user",
       createdAt: authUser.created_at,
     };
   }, [authUser, profile]);
@@ -106,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const email = normalizeEmail(next.email);
     const { error } = await supabase.from("profiles").upsert({ id: user.id, display_name: next.name.trim(), email: user.email, language: next.language }, { onConflict: "id" });
     if (error) throw new Error(authErrorMessage(error));
-    setProfile((previous) => ({ display_name: next.name.trim(), language: next.language, email: previous?.email ?? user.email, avatar_url: previous?.avatar_url ?? user.avatarUrl }));
+    setProfile((previous) => ({ ...previous, display_name: next.name.trim(), language: next.language, email: previous?.email ?? user.email, avatar_url: previous?.avatar_url ?? user.avatarUrl }));
     let emailPending = false;
     if (email !== normalizeEmail(user.email)) {
       const { error: emailError } = await supabase.auth.updateUser({ email });
@@ -121,14 +124,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) throw new Error("Поддерживаются изображения JPEG, PNG, WebP и GIF.");
     if (file.size > 5 * 1024 * 1024) throw new Error("Размер изображения не должен превышать 5 МБ.");
     const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : file.type === "image/gif" ? "gif" : "jpg";
-    const path = `${user.id}/avatar-${Date.now()}.${extension}`;
-    const { error: uploadError } = await supabase.storage.from("profile-avatars").upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
+    // Один файл на пользователя: старые аватары не копятся в бакете. ?v= сбрасывает кэш браузера.
+    const path = `${user.id}/avatar.${extension}`;
+    const bucket = supabase.storage.from("profile-avatars");
+    const { error: uploadError } = await bucket.upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
     if (uploadError) throw new Error(authErrorMessage(uploadError));
-    const { data } = supabase.storage.from("profile-avatars").getPublicUrl(path);
-    const avatarUrl = data.publicUrl;
+    const { data: existing } = await bucket.list(user.id);
+    const stale = (existing ?? []).map((item) => `${user.id}/${item.name}`).filter((name) => name !== path);
+    if (stale.length) await bucket.remove(stale);
+    const { data } = bucket.getPublicUrl(path);
+    const avatarUrl = `${data.publicUrl}?v=${Date.now()}`;
     const { error } = await supabase.from("profiles").upsert({ id: user.id, display_name: user.name, email: user.email, language: user.language, avatar_url: avatarUrl }, { onConflict: "id" });
     if (error) throw new Error(authErrorMessage(error));
-    setProfile((previous) => ({ display_name: previous?.display_name ?? user.name, email: previous?.email ?? user.email, language: previous?.language ?? user.language, avatar_url: avatarUrl }));
+    setProfile((previous) => ({ ...previous, display_name: previous?.display_name ?? user.name, email: previous?.email ?? user.email, language: previous?.language ?? user.language, avatar_url: avatarUrl }));
   }
 
   return <AuthContext.Provider value={{ user, ready: ready || !supabaseConfigured, register, login, logout, updateProfile, updateAvatar }}>{children}</AuthContext.Provider>;
@@ -146,6 +154,15 @@ export function useUserState<T>(key: string, initial: T) {
   const [value, setValue] = useBrowserState<T>(localKey, initial);
   const ownerId = user?.id;
   const initialRef = useRef(initial);
+  // Перечитываем данные, когда пользователь возвращается на вкладку: так правки
+  // с другого устройства не затираются устаревшей локальной копией.
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!ownerId || !supabaseConfigured) return;
+    const onVisible = () => { if (document.visibilityState === "visible") setRevision((current) => current + 1); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [ownerId]);
 
   useEffect(() => { initialRef.current = initial; }, [key, initial]);
 
@@ -172,7 +189,7 @@ export function useUserState<T>(key: string, initial: T) {
       })
       .then(undefined, () => { if (active) setStorageError("Не удалось синхронизировать данные с Supabase. Проверьте подключение и примените миграцию supabase/migrations/202612040001_user_profiles_and_data.sql. Изменения пока сохранены локально."); });
     return () => { active = false; };
-  }, [ownerId, key, localKey]);
+  }, [ownerId, key, localKey, revision]);
 
   const setSyncedValue = useCallback<Dispatch<SetStateAction<T>>>((update) => {
     const current = readBrowserValue(localKey, initial);
@@ -197,5 +214,5 @@ export function useUserState<T>(key: string, initial: T) {
 
 export function StorageNotice() {
   const error = useStorageError();
-  return error ? <div role="alert" className="fixed right-4 bottom-24 left-4 z-50 rounded-xl border border-[#e0b59d] bg-[#fff0eb] p-4 text-sm text-[#853f2e] lg:left-[250px]">{error}</div> : null;
+  return error ? <div role="alert" className="fixed right-4 bottom-24 left-4 z-50 rounded-xl border border-danger/30 bg-danger-soft p-4 text-sm text-danger lg:left-[250px]">{error}</div> : null;
 }

@@ -153,12 +153,12 @@ export default function InspirationPage() {
             <Panel key={item.id} className="flex flex-col justify-between p-5 transition-all hover:border-[#bdc5b8]">
               <div>
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-soft px-2.5 py-0.5 text-[10px] font-semibold text-muted">
+                  <span className="rounded-full bg-soft px-2.5 py-0.5 text-xs font-semibold text-muted">
                     {item.category}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <PlatformBadge platform={item.platform} compact />
-                    <span className="text-[11px] text-muted">@{item.account}</span>
+                    <span className="text-xs text-muted">@{item.account}</span>
                   </div>
                 </div>
 
@@ -166,7 +166,7 @@ export default function InspirationPage() {
 
                 {/* Хук ролика */}
                 <div className="my-3 rounded-xl border border-accent/20 bg-[#fdf5f2] p-3 text-xs text-[#8c4c36] dark:bg-[#2b1f1a] dark:text-[#f3a48e]">
-                  <span className="text-[10px] font-bold uppercase tracking-wider opacity-75">Хук ролика:</span>
+                  <span className="text-xs font-bold uppercase tracking-wider opacity-75">Хук ролика:</span>
                   <p className="mt-0.5 font-medium italic">{item.hook}</p>
                 </div>
 
@@ -183,7 +183,7 @@ export default function InspirationPage() {
                 </div>
 
                 {/* Показатели */}
-                <div className="mt-4 flex items-center gap-4 border-t border-border pt-3 text-[11px] text-muted">
+                <div className="mt-4 flex items-center gap-4 border-t border-border pt-3 text-xs text-muted">
                   <span className="flex items-center gap-1">
                     <Icon name="eye" size={13} />
                     {compactNumber(item.views)}
@@ -201,7 +201,7 @@ export default function InspirationPage() {
                 {/* Теги */}
                 <div className="mt-2.5 flex flex-wrap gap-1">
                   {item.tags.map((t) => (
-                    <span key={t} className="rounded bg-soft px-1.5 py-0.5 text-[10px] text-muted">
+                    <span key={t} className="rounded bg-soft px-1.5 py-0.5 text-xs text-muted">
                       {t}
                     </span>
                   ))}

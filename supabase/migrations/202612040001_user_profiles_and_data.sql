@@ -1,6 +1,16 @@
 -- Run once in Supabase SQL Editor (or with `supabase db push`).
 -- Stores each account's app state separately and protects it with RLS.
 
+-- На новом проекте таблицы profiles ещё нет: создаём её до alter/insert ниже.
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  display_name text not null default '',
+  email text not null default '',
+  language text not null default 'ru',
+  avatar_url text,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.user_data (
   user_id uuid not null references auth.users(id) on delete cascade,
   key text not null,

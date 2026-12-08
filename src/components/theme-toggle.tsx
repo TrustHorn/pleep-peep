@@ -7,8 +7,12 @@ import { useBrowserReady } from "@/lib/browser-storage";
 
 export type Theme = "light" | "dark" | "system";
 
+export const THEME_HINT_KEY = "pleep-peep:theme-hint";
+
 function applyTheme(theme: Theme) {
   if (typeof document === "undefined") return;
+  // Подсказка для inline-скрипта в layout: тема ставится до первой отрисовки, без мигания.
+  try { localStorage.setItem(THEME_HINT_KEY, theme); } catch { /* хранилище недоступно — тема всё равно применится */ }
   const root = document.documentElement;
   if (theme === "dark") {
     root.classList.add("dark");

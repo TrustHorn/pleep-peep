@@ -248,7 +248,7 @@ export function MusicPlayer({ onClose, toast }: { onClose: () => void; toast: (m
       <div className={`shrink-0 ${collapsed ? "space-y-2 px-3 py-2.5" : "space-y-3 px-4 py-3"}`}>
         <div className={collapsed ? "" : "min-h-9"}>
           <p className="truncate text-[13px] font-semibold">{current?.title ?? "Ничего не играет"}</p>
-          {!collapsed && <p className="mt-0.5 truncate text-[11px] text-muted">{current?.channel ?? "Видео остаётся на экране: так требуют правила YouTube"}</p>}
+          {!collapsed && <p className="mt-0.5 truncate text-xs text-muted">{current?.channel ?? "Видео остаётся на экране: так требуют правила YouTube"}</p>}
         </div>
         <div className={`flex items-center ${collapsed ? "justify-center gap-2" : "gap-3"}`}>
           <button onClick={() => playIndex(index - 1)} disabled={index <= 0} aria-label="Предыдущий трек" className="btn btn-ghost min-h-9 px-2.5"><Icon name="skip-back" size={18} /></button>
@@ -269,7 +269,7 @@ export function MusicPlayer({ onClose, toast }: { onClose: () => void; toast: (m
       </div>}
 
       {!collapsed && <div className="scrollbar-soft min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4">
-        {error && <p role="alert" className="mb-3 rounded-xl border border-[#e0b59d] bg-[#fff0eb] p-3 text-xs leading-5 text-[#853f2e]">{error}</p>}
+        {error && <p role="alert" className="mb-3 rounded-xl border border-danger/30 bg-danger-soft p-3 text-xs leading-5 text-danger">{error}</p>}
 
         {tab === "search" ? (
           <div className="space-y-3">
@@ -289,7 +289,7 @@ export function MusicPlayer({ onClose, toast }: { onClose: () => void; toast: (m
               <ul className="space-y-0.5">
                 {results.map((track) => (
                   <TrackRow key={track.id} track={track} active={track.id === current?.id}>
-                    <button onClick={() => playNow(track)} title={track.title} className="min-w-0 flex-1 text-left"><span className="block truncate text-xs font-medium">{track.title}</span><span className="block truncate text-[10px] text-muted">{track.channel}</span></button>
+                    <button onClick={() => playNow(track)} title={track.title} className="min-w-0 flex-1 text-left"><span className="block truncate text-xs font-medium">{track.title}</span><span className="block truncate text-xs text-muted">{track.channel}</span></button>
                     <button onClick={() => addToQueue(track)} aria-label={`Добавить в очередь: ${track.title}`} className="rounded-lg p-2 text-muted hover:bg-white hover:text-ink"><Icon name="plus" size={16} /></button>
                   </TrackRow>
                 ))}
@@ -303,7 +303,7 @@ export function MusicPlayer({ onClose, toast }: { onClose: () => void; toast: (m
             <ul className="space-y-0.5">
               {queue.map((track, position) => (
                 <TrackRow key={`${track.id}-${position}`} track={track} active={position === index}>
-                  <button onClick={() => playIndex(position)} title={track.title} className="min-w-0 flex-1 text-left"><span className={`block truncate text-xs ${position === index ? "font-bold" : "font-medium"}`}>{position + 1}. {track.title}</span><span className="block truncate text-[10px] text-muted">{track.channel}</span></button>
+                  <button onClick={() => playIndex(position)} title={track.title} className="min-w-0 flex-1 text-left"><span className={`block truncate text-xs ${position === index ? "font-bold" : "font-medium"}`}>{position + 1}. {track.title}</span><span className="block truncate text-xs text-muted">{track.channel}</span></button>
                   <button onClick={() => removeAt(position)} aria-label={`Убрать из очереди: ${track.title}`} className="rounded-lg p-2 text-muted hover:bg-white hover:text-ink"><Icon name="close" size={14} /></button>
                 </TrackRow>
               ))}

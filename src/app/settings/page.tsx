@@ -25,7 +25,7 @@ export default function SettingsPage() {
         </form></Panel>
       <Panel className="p-6 xl:col-span-2"><h2 className="text-base font-semibold tracking-tight">Уведомления</h2>
         <ul className="mt-4 divide-y divide-border">{([["reports", "Готов новый AI Summary"], ["comments", "Появились новые комментарии для анализа"], ["team", "Изменения в команде"]] as const).map(([key, label]) => <li key={key} className="flex items-center justify-between gap-4 py-3.5 text-xs"><span id={`n-${key}`}>{label}</span><button role="switch" aria-checked={notify[key]} aria-labelledby={`n-${key}`} onClick={() => setNotify({ ...notify, [key]: !notify[key] })} className={`relative h-6 w-11 rounded-full transition-colors ${notify[key] ? "bg-positive" : "bg-[#d1d7ca]"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${notify[key] ? "left-[22px]" : "left-0.5"}`}/></button></li>)}</ul>
-        <p className="mt-3 text-[10px] text-muted">Уведомления в прототипе не отправляются.</p></Panel>
+        <p className="mt-3 text-xs text-muted">Уведомления в прототипе не отправляются.</p></Panel>
     </div>
   </>;
 }
