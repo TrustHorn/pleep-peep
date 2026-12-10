@@ -6,15 +6,19 @@ import { Icon, PageHeading, Panel, PlatformBadge, Modal } from "@/components/ui"
 import { useUserState } from "@/components/auth-context";
 import { useWorkspace } from "@/components/app-shell";
 import { initialInspirations, type InspirationCard, type InspirationReference } from "@/lib/inspiration-data";
-import { compactNumber, downloadText } from "@/lib/demo-data";
+import { compactNumber, downloadText, normalizeTags } from "@/lib/data";
+import { usePosts, useCompetitorAccounts } from "@/components/competitor-context";
 import { TeamNotesModal } from "@/components/team-notes-modal";
+import { useWorkspaceAccess, useWorkspaceState } from "@/components/workspace-context";
+import { deniedReason } from "@/lib/permissions";
 
 const categories = ["Все", "Рецепты и лайфхаки", "Закулисье и люди", "Хуки и мифы", "Эстетика и атмосфера"] as const;
 
 export default function InspirationPage() {
   const router = useRouter();
   const { toast } = useWorkspace();
-  const [cards, setCards] = useUserState<InspirationCard[]>("inspiration-cards", initialInspirations);
+  const access = useWorkspaceAccess();
+  const [cards, setCards] = useWorkspaceState<InspirationCard[]>("inspiration-cards", initialInspirations);
   const [, setAiReference] = useUserState<InspirationReference | null>("inspiration-reference", null);
 
   const [activeCategory, setActiveCategory] = useState<string>("Все");
@@ -25,11 +29,14 @@ export default function InspirationPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [hook, setHook] = useState("");
-  const [account, setAccount] = useState("daily.brew");
+  const [account, setAccount] = useState("");
+  const [fromPost, setFromPost] = useState("");
+  const [posts] = usePosts();
+  const [accountsList] = useCompetitorAccounts();
   const [platform, setPlatform] = useState<"TikTok" | "Instagram">("TikTok");
   const [category, setCategory] = useState<InspirationCard["category"]>("Рецепты и лайфхаки");
   const [whyItWorked, setWhyItWorked] = useState("");
-  const [tags, setTags] = useState("#coffee, #тренды");
+  const [tags, setTags] = useState("");
 
   const filtered = useMemo(() => {
     return cards.filter((c) => {
@@ -53,21 +60,23 @@ export default function InspirationPage() {
 
   function handleAdd() {
     if (!title.trim() || !hook.trim()) return;
+    const sourcePost = posts.find((post) => post.id === fromPost);
     const newCard: InspirationCard = {
       id: `insp-${Date.now()}`,
       title: title.trim(),
       hook: hook.trim(),
       account: account.trim(),
       platform,
-      views: 50000,
-      likes: 4200,
-      saves: 1100,
+      views: sourcePost?.views ?? null,
+      likes: sourcePost?.likes ?? null,
+      saves: sourcePost?.saves ?? null,
+      url: sourcePost?.url ?? "",
       category,
-      whyItWorked: whyItWorked.trim() || "Отличная подача и сильный хук в первые секунды.",
-      keyInsight: "Формат вызывает активный отклик у аудитории.",
+      whyItWorked: whyItWorked.trim(),
+      keyInsight: "",
       suggestedTopic: title.trim(),
-      sampleScript: "1. Вступительный хук.\n2. Основная часть с пользой.\n3. Призыв к действию.",
-      tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
+      sampleScript: "",
+      tags: normalizeTags(tags),
     };
 
     setCards((prev) => [newCard, ...prev]);
@@ -75,6 +84,7 @@ export default function InspirationPage() {
     setTitle("");
     setHook("");
     setWhyItWorked("");
+    setFromPost("");
     toast("Референс добавлен на доску вдохновения");
   }
 
@@ -87,7 +97,7 @@ export default function InspirationPage() {
       t += `Хук: ${c.hook}\n`;
       t += `Просмотры: ${compactNumber(c.views)} | Лайки: ${compactNumber(c.likes)} | Сохранения: ${compactNumber(c.saves)}\n`;
       t += `Что сработало: ${c.whyItWorked}\n`;
-      t += `Инсайт: ${c.keyInsight}\n`;
+      if (c.keyInsight) t += `Инсайт: ${c.keyInsight}\n`;
       t += `Теги: ${c.tags.join(" ")}\n`;
       t += `--------------------------------------------------\n`;
     });
@@ -103,7 +113,7 @@ export default function InspirationPage() {
         title="Доска вдохновения"
         description="Коллекция вирусных референсов конкурентов, разбор механик («что сработало») и прямая отправка в AI-студию."
       >
-        <button onClick={exportTxt} className="btn btn-secondary text-xs">
+        <button onClick={exportTxt} className="btn btn-secondary text-xs" disabled={!access.can("exportReports")} title={deniedReason(access.role, "exportReports")}>
           <Icon name="download" size={15} />
           Экспорт идей (TXT)
         </button>
@@ -145,7 +155,7 @@ export default function InspirationPage() {
       {/* Сетка карточек вдохновения */}
       {filtered.length === 0 ? (
         <Panel className="p-12 text-center text-xs text-muted">
-          Нет референсов по заданным фильтрам. Попробуйте сбросить категорию.
+          {cards.length ? "Нет референсов по заданным фильтрам. Попробуйте сбросить категорию." : "Доска пока пустая. Сохраняйте сюда ролики, которые зацепили: свои лучшие публикации или находки у конкурентов — с объяснением, почему они сработали."}
         </Panel>
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -176,10 +186,10 @@ export default function InspirationPage() {
                     <span className="font-semibold text-ink">Что сработало: </span>
                     <span>{item.whyItWorked}</span>
                   </div>
-                  <div>
+                  {item.keyInsight && <div>
                     <span className="font-semibold text-ink">Инсайт: </span>
                     <span>{item.keyInsight}</span>
-                  </div>
+                  </div>}
                 </div>
 
                 {/* Показатели */}
@@ -240,6 +250,21 @@ export default function InspirationPage() {
         description="Сохраните удачный пример конкурента, зафиксируйте механику и используйте в новых сценариях."
       >
         <div className="space-y-4">
+          {posts.length > 0 && <div>
+            <label className="field-label" htmlFor="insp-from">Взять из публикаций (необязательно)</label>
+            <select id="insp-from" className="input" value={fromPost} onChange={(e) => {
+              const post = posts.find((item) => item.id === e.target.value);
+              setFromPost(e.target.value);
+              if (!post) return;
+              const owner = accountsList.find((item) => item.id === post.accountId);
+              setTitle(post.title); setTags(post.tags.join(" "));
+              if (owner) { setAccount(owner.handle); setPlatform(owner.platform); }
+            }}>
+              <option value="">Ввести вручную</option>
+              {[...posts].sort((x, y) => (y.views ?? -1) - (x.views ?? -1)).slice(0, 100).map((post) => <option key={post.id} value={post.id}>{post.title.slice(0, 60)} · {compactNumber(post.views)} просм.</option>)}
+            </select>
+            <p className="mt-1.5 text-xs text-muted">Показатели подставятся из публикации. Без неё карточка сохранится без цифр.</p>
+          </div>}
           <div>
             <label className="field-label" htmlFor="insp-title">
               Название формата / темы *
@@ -306,7 +331,7 @@ export default function InspirationPage() {
             <input
               id="insp-account"
               className="input"
-              placeholder="daily.brew"
+              placeholder="account"
               value={account}
               onChange={(e) => setAccount(e.target.value)}
             />
@@ -343,7 +368,7 @@ export default function InspirationPage() {
             <button onClick={() => setCreateOpen(false)} className="btn btn-secondary text-xs">
               Отмена
             </button>
-            <button onClick={handleAdd} disabled={!title.trim() || !hook.trim()} className="btn btn-primary text-xs">
+            <button onClick={handleAdd} disabled={!title.trim() || !hook.trim() || !access.canWrite("inspiration-cards")} className="btn btn-primary text-xs">
               <Icon name="check" size={15} />
               Сохранить
             </button>

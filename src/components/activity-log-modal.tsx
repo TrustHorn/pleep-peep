@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { Icon, Modal } from "./ui";
-import { useUserState } from "./auth-context";
-import { initialActivities, type ActivityEntry } from "@/lib/activity-log";
+import { useActivityLog } from "./workspace-context";
 
 export function ActivityLogModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [activities] = useUserState<ActivityEntry[]>("activity-log", initialActivities);
+  const { entries: activities, loading } = useActivityLog(open);
 
   return (
     <Modal
@@ -16,7 +15,9 @@ export function ActivityLogModal({ open, onClose }: { open: boolean; onClose: ()
       description="История правок, согласований контента, заметок и генераций в пространстве."
     >
       <div className="max-h-[460px] space-y-3 overflow-y-auto pr-1 scrollbar-soft">
-        {activities.length === 0 ? (
+        {loading ? (
+          <p role="status" className="py-8 text-center text-xs text-muted">Загружаем журнал…</p>
+        ) : activities.length === 0 ? (
           <p className="py-8 text-center text-xs text-muted">Журнал действий пуст.</p>
         ) : (
           activities.map((act) => (
@@ -24,7 +25,7 @@ export function ActivityLogModal({ open, onClose }: { open: boolean; onClose: ()
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-soft text-accent">
                 <Icon
                   name={
-                    act.action === "calendar_approved"
+                    act.action === "calendar_approved" || act.action === "content_status"
                       ? "check"
                       : act.action === "note_added"
                         ? "message"

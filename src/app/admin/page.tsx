@@ -14,7 +14,7 @@ const services = [
   { name: "Веб-интерфейс", ok: true, note: "Статическая сборка на GitHub Pages" },
   { name: "Аккаунты и база данных", ok: supabaseConfigured, note: supabaseConfigured ? "Supabase: вход, профили, синхронизация" : "Supabase не настроен" },
   { name: "Обращения в поддержку", ok: supabaseConfigured, note: supabaseConfigured ? "Общая таблица в Supabase" : "Нужен Supabase" },
-  { name: "AI-обработка", ok: false, note: "Демо-шаблоны вместо LLM" },
+  { name: "AI-обработка", ok: supabaseConfigured, note: "Gemini через Edge Function «ai»; ключ в секретах Supabase" },
 ];
 
 function useProfiles(enabled: boolean) {

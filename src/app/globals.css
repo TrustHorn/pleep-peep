@@ -75,6 +75,9 @@ button, input, select, textarea { font: inherit; }
 .page-enter { animation: page-in .35s ease-out both; }
 .sidebar-link { transition: background-color .16s, color .16s; }
 .sidebar-link[aria-current="page"] { background: #fae9e0; color: #bd5738; }
+/* В тёмной теме ink светлый: текст на bg-ink должен быть тёмным, иначе он сливается с фоном. */
+.dark .btn-primary, .dark .bg-ink.text-white, .dark .bg-ink .text-white { color: var(--color-canvas) !important; }
+.dark .btn-primary:hover:not(:disabled) { background-color: #dfe5d8; }
 .dark .sidebar-link[aria-current="page"] { background: #3b251d; color: #f08363; }
 .modal { width: min(620px, calc(100vw - 32px)); max-height: min(88dvh, 900px); margin: auto; border: 0; padding: 0; border-radius: 24px; background: var(--color-surface); color: var(--color-ink); box-shadow: 0 30px 100px #17201230; }
 .dark .modal { box-shadow: 0 30px 100px #00000099; }
@@ -88,3 +91,53 @@ button, input, select, textarea { font: inherit; }
 @keyframes page-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes draw-line { from { stroke-dashoffset: 1400; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; transition-duration: 0s !important; } }
+
+/* ---------- Созвоны и чат ---------- */
+.call-surface { background: color-mix(in srgb, #11140f 88%, transparent); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.08); color: #fff; }
+.call-btn { display: inline-flex; height: 40px; width: 40px; align-items: center; justify-content: center; border-radius: 14px; background: rgba(255,255,255,.08); color: #f2f5ee; transition: background-color .15s, transform .15s, color .15s; }
+.call-btn:hover { background: rgba(255,255,255,.16); }
+.call-btn:active { transform: scale(.94); }
+.call-btn:focus-visible { outline: 2px solid #ef7956; outline-offset: 2px; }
+.call-btn-off { background: rgba(239,121,86,.18); color: #ff9a7a; }
+.call-btn-on { background: #f2f5ee; color: #151814; }
+.call-btn-on:hover { background: #dfe5d8; }
+.call-btn-danger { background: #e0533d; color: #fff; width: 52px; }
+.call-btn-danger:hover { background: #c9442f; }
+.call-btn-lg { height: 48px; width: 48px; border-radius: 16px; }
+.call-tile { position: relative; overflow: hidden; border-radius: 20px; background: radial-gradient(120% 120% at 30% 0%, #2a3226 0%, #171b15 70%); border: 1px solid rgba(255,255,255,.06); transition: box-shadow .18s; }
+.call-tile[data-speaking="true"] { box-shadow: 0 0 0 3px #5fd38d, 0 0 32px rgba(95,211,141,.25); }
+.speak-ring { transition: box-shadow .15s; }
+.speak-ring[data-speaking="true"] { box-shadow: 0 0 0 2px var(--color-canvas), 0 0 0 4px #5fd38d; }
+.chat-msg:hover { background: color-mix(in srgb, var(--color-soft) 55%, transparent); }
+.chat-msg .chat-actions { opacity: 0; pointer-events: none; transition: opacity .12s; }
+.chat-msg:hover .chat-actions, .chat-msg:focus-within .chat-actions { opacity: 1; pointer-events: auto; }
+.emoji-img { display: inline-block; height: 1.25em; width: 1.25em; vertical-align: -0.25em; margin: 0 .05em; }
+.emoji-big .emoji-img { height: 2.6em; width: 2.6em; }
+@keyframes typing-dot { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+.typing-dot { animation: typing-dot 1.2s infinite; }
+.typing-dot:nth-child(2) { animation-delay: .15s; }
+.typing-dot:nth-child(3) { animation-delay: .3s; }
+
+/* Главная: разбор ролика — заметки появляются по очереди один раз, полоска ролика идёт как при просмотре. */
+.reel-note { opacity: 0; animation: reel-note-in .5s cubic-bezier(.2,.7,.2,1) forwards; }
+@keyframes reel-note-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+.reel-progress { width: 0; animation: reel-progress 9s linear forwards; }
+@keyframes reel-progress { to { width: 72%; } }
+@media (prefers-reduced-motion: reduce) {
+  .reel-note { opacity: 1; animation: none; }
+  .reel-progress { width: 72%; animation: none; }
+}
+
+/* Spotify: тонкие дорожки с заливкой и «эквалайзер» у играющего трека. */
+.sp-range { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 999px; cursor: pointer; background: linear-gradient(to right, var(--color-ink) var(--p, 0%), color-mix(in srgb, var(--color-ink) 16%, transparent) var(--p, 0%)); }
+.sp-range:hover { background: linear-gradient(to right, #1ed760 var(--p, 0%), color-mix(in srgb, var(--color-ink) 16%, transparent) var(--p, 0%)); }
+.sp-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--color-ink); opacity: 0; transition: opacity .15s; }
+.sp-range::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--color-ink); opacity: 0; }
+.sp-range:hover::-webkit-slider-thumb, .sp-range:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.sp-range:hover::-moz-range-thumb, .sp-range:focus-visible::-moz-range-thumb { opacity: 1; }
+.sp-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.sp-eq span { width: 3px; border-radius: 1px; background: #1ed760; animation: sp-eq .9s ease-in-out infinite; }
+.sp-eq span:nth-child(2) { animation-delay: -.3s; } .sp-eq span:nth-child(3) { animation-delay: -.6s; }
+.sp-eq.is-paused span { animation: none; height: 4px; }
+@keyframes sp-eq { 0%, 100% { height: 4px; } 50% { height: 14px; } }
+@media (prefers-reduced-motion: reduce) { .sp-eq span { animation: none; height: 9px; } }

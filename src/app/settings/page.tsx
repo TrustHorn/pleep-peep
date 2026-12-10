@@ -1,31 +1,47 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useWorkspace } from "@/components/app-shell";
-import { useUserState } from "@/components/auth-context";
 import { PageHeading, Panel } from "@/components/ui";
+import { useWorkspaceAccess, useWorkspaceState } from "@/components/workspace-context";
+import { deniedReason, roleLabels } from "@/lib/permissions";
+import { DEFAULT_SETTINGS, type WorkspaceSettings } from "@/lib/workspace-settings";
+
 
 export default function SettingsPage() {
   const { toast } = useWorkspace();
-  const [savedProject, setSavedProject] = useUserState("workspace-settings", { name: "SLOW Coffee", niche: "Кофейня · Алматы", base: "views", period: "30" });
-  const [project, setProject] = useState(savedProject);
-  const [notify, setNotify] = useUserState("notifications", { reports: true, comments: false, team: true });
+  const access = useWorkspaceAccess();
+  const [saved, setSaved] = useWorkspaceState<WorkspaceSettings>("workspace-settings", DEFAULT_SETTINGS);
+  const [name, setName] = useState(access.current.name);
+  const [niche, setNiche] = useState(saved.niche ?? "");
+  const [busy, setBusy] = useState(false);
+  const canEdit = access.can("editSettings");
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (name.trim().length < 2) { toast("Название — не менее 2 символов"); return; }
+    setBusy(true);
+    try {
+      if (access.mode === "shared" && name.trim() !== access.current.name) await access.renameWorkspace(name);
+      setSaved({ ...DEFAULT_SETTINGS, ...saved, niche: niche.trim().slice(0, 80) });
+      toast("Настройки пространства сохранены");
+    } catch (cause) { toast(cause instanceof Error ? cause.message : "Не удалось сохранить"); }
+    finally { setBusy(false); }
+  }
 
   return <>
-    <PageHeading eyebrow="ВАШЕ ПРОСТРАНСТВО" title="Настройки" description="Параметры проекта и уведомления. Настройки сохраняются в вашем аккаунте."/>
+    <PageHeading eyebrow="ВАШЕ ПРОСТРАНСТВО" title="Настройки" description="Параметры рабочего пространства. Менять их может владелец."/>
     <div className="grid gap-5 xl:grid-cols-2">
-      <Panel className="p-6"><div className="flex items-start justify-between gap-3"><div><p className="section-kicker">ПРОФИЛЬ</p><h2 className="mt-2 text-base font-semibold tracking-tight">Личные данные</h2><p className="mt-1 text-xs text-muted">Имя, почта и аватар</p></div><Link href="/profile" className="btn btn-secondary !min-h-9 !px-3 !py-2 text-xs">Открыть профиль</Link></div></Panel>
-      <Panel className="p-6"><h2 className="text-base font-semibold tracking-tight">Проект по умолчанию</h2>
-        <form onSubmit={(event) => { event.preventDefault(); if (!project.name.trim()) { toast("Введите название проекта"); return; } setSavedProject({ ...project, name: project.name.trim(), niche: project.niche.trim() }); toast("Настройки проекта сохранены в аккаунте"); }} className="mt-5 space-y-4">
-          <div><label htmlFor="set-project" className="field-label">Название</label><input id="set-project" className="input" value={project.name} onChange={(event) => setProject({ ...project, name: event.target.value })}/></div>
-          <div><label htmlFor="set-niche" className="field-label">Ниша</label><input id="set-niche" className="input" value={project.niche} onChange={(event) => setProject({ ...project, niche: event.target.value })}/></div>
-          <div className="grid grid-cols-2 gap-3"><div><label htmlFor="set-base" className="field-label">База ER</label><select id="set-base" className="input" value={project.base} onChange={(event) => setProject({ ...project, base: event.target.value })}><option value="views">Просмотры</option><option value="followers">Подписчики</option></select></div><div><label htmlFor="set-period" className="field-label">Период</label><select id="set-period" className="input" value={project.period} onChange={(event) => setProject({ ...project, period: event.target.value })}><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select></div></div>
-          <button type="submit" className="btn btn-primary">Сохранить проект</button>
-        </form></Panel>
-      <Panel className="p-6 xl:col-span-2"><h2 className="text-base font-semibold tracking-tight">Уведомления</h2>
-        <ul className="mt-4 divide-y divide-border">{([["reports", "Готов новый AI Summary"], ["comments", "Появились новые комментарии для анализа"], ["team", "Изменения в команде"]] as const).map(([key, label]) => <li key={key} className="flex items-center justify-between gap-4 py-3.5 text-xs"><span id={`n-${key}`}>{label}</span><button role="switch" aria-checked={notify[key]} aria-labelledby={`n-${key}`} onClick={() => setNotify({ ...notify, [key]: !notify[key] })} className={`relative h-6 w-11 rounded-full transition-colors ${notify[key] ? "bg-positive" : "bg-[#d1d7ca]"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${notify[key] ? "left-[22px]" : "left-0.5"}`}/></button></li>)}</ul>
-        <p className="mt-3 text-xs text-muted">Уведомления в прототипе не отправляются.</p></Panel>
+      <Panel className="p-6"><p className="section-kicker">ПРОФИЛЬ</p><h2 className="mt-2 text-base font-semibold tracking-tight">Личные данные</h2><p className="mt-1 text-xs text-muted">Имя, почта, язык и аватар — в профиле.</p><Link href="/profile/" className="btn btn-secondary mt-4 text-xs">Открыть профиль</Link></Panel>
+      <Panel className="p-6"><p className="section-kicker">ПРОСТРАНСТВО</p><h2 className="mt-2 text-base font-semibold tracking-tight">«{access.current.name}»</h2><p className="mt-1 text-xs text-muted">Ваша роль: {roleLabels[access.role]}</p>
+        <form onSubmit={save} className="mt-5 space-y-4">
+          <div><label htmlFor="set-name" className="field-label">Название пространства</label><input id="set-name" className="input" maxLength={80} value={name} disabled={!canEdit} onChange={(event) => setName(event.target.value)}/></div>
+          <div><label htmlFor="set-niche" className="field-label">Ниша</label><input id="set-niche" className="input" maxLength={80} placeholder="Например, кофейня в Алматы" value={niche} disabled={!canEdit} onChange={(event) => setNiche(event.target.value)}/><p className="mt-1.5 text-xs text-muted">Показывается в боковом меню и помогает AI точнее предлагать идеи.</p></div>
+          <button type="submit" className="btn btn-primary" disabled={!canEdit || busy} title={deniedReason(access.role, "editSettings")}>{busy ? "Сохраняем…" : "Сохранить"}</button>
+        </form>
+      </Panel>
+      <Panel className="p-6 xl:col-span-2"><h2 className="text-base font-semibold tracking-tight">Команда и данные</h2><p className="mt-2 text-xs leading-6 text-muted">Участники, роли, приглашения и удаление пространства — на странице <Link href="/team/" className="font-semibold text-accent">«Команда»</Link>. Журнал действий хранится в базе и доступен всем участникам. Условия хранения данных — в <Link href="/terms/" className="font-semibold text-accent">политике конфиденциальности</Link>.</p></Panel>
     </div>
   </>;
 }

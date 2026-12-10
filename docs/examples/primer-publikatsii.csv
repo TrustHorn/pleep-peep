@@ -1,0 +1,34 @@
+﻿account;platform;url;title;date;views;likes;comments;shares;saves;duration;hashtags;topic
+example.coffee.own;Instagram;https://www.instagram.com/reel/EXAMPLE001/;Три мифа о кофеине;2026-11-14;6810;709;54;63;81;0:12;#мифы #кофе #факты;Мифы о кофе
+example.coffee.own;Instagram;https://www.instagram.com/reel/EXAMPLE002/;Эспрессо крепче фильтра? Нет;2026-10-12;4749;365;28;32;42;0:24;#мифы #кофе #факты;Мифы о кофе
+example.coffee.own;Instagram;https://www.instagram.com/reel/EXAMPLE003/;Холодный латте без кофемашины;2026-12-04;2947;142;10;12;16;0:52;#кофедома #рецепт #латте;Рецепты дома
+example.coffee.own;Instagram;https://www.instagram.com/reel/EXAMPLE004/;Как мы открываем смену в 7:00;2026-11-03;2183;60;4;5;7;0:52;#бариста #закулисье #кофейня;Закулисье
+example.coffee.own;Instagram;https://www.instagram.com/reel/EXAMPLE005/;Как выбираем зерно;2026-11-13;11573;773;59;69;89;0:18;#бариста #закулисье #кофейня;Закулисье
+example.coffee.own;Instagram;https://www.instagram.com/reel/EXAMPLE006/;Как мы открываем смену в 7:00;2026-11-02;7154;376;28;33;43;0:24;#бариста #закулисье #кофейня;Закулисье
+example.coffee.own;Instagram;https://www.instagram.com/reel/EXAMPLE007/;Раф с лавандой за 2 минуты;2026-10-31;11316;764;58;68;88;0:24;#кофедома #рецепт #латте;Рецепты дома
+example.coffee.own;Instagram;https://www.instagram.com/reel/EXAMPLE008/;Арабика всегда лучше? Разбираем;2026-11-02;7862;360;27;32;41;1:04;#мифы #кофе #факты;Мифы о кофе
+example.coffee.own;Instagram;https://www.instagram.com/reel/EXAMPLE009/;Один день бариста;2026-12-04;9064;592;45;53;68;0:31;#бариста #закулисье #кофейня;Закулисье
+example.coffee.own;Instagram;https://www.instagram.com/reel/EXAMPLE010/;Мой ритуал перед работой;2026-11-01;3975;188;14;16;21;0:15;#утро #кофе #ритуал;Утренний ритуал
+example.coffee.own;Instagram;https://www.instagram.com/reel/EXAMPLE011/;Три мифа о кофеине;2026-11-08;3348;214;16;19;24;0:52;#мифы #кофе #факты;Мифы о кофе
+example.competitor.one;TikTok;https://www.tiktok.com/@example.competitor.one/video/7400000000000000012;Правда ли, что кофе обезвоживает;2026-10-26;31125;2680;206;240;;0:38;#мифы #кофе #факты;Мифы о кофе
+example.competitor.one;TikTok;https://www.tiktok.com/@example.competitor.one/video/7400000000000000013;Тихое утро с флэт уайтом;2026-10-17;28561;1419;109;127;;0:15;#утро #кофе #ритуал;Утренний ритуал
+example.competitor.one;TikTok;https://www.tiktok.com/@example.competitor.one/video/7400000000000000014;Раф с лавандой за 2 минуты;2026-10-24;27072;2461;189;220;;0:31;#кофедома #рецепт #латте;Рецепты дома
+example.competitor.one;TikTok;https://www.tiktok.com/@example.competitor.one/video/7400000000000000015;Мой ритуал перед работой;2026-10-25;15155;379;29;34;;0:52;#утро #кофе #ритуал;Утренний ритуал
+example.competitor.one;TikTok;https://www.tiktok.com/@example.competitor.one/video/7400000000000000016;Мой ритуал перед работой;2026-11-29;16836;668;51;59;;0:15;#утро #кофе #ритуал;Утренний ритуал
+example.competitor.one;TikTok;https://www.tiktok.com/@example.competitor.one/video/7400000000000000017;Три мифа о кофеине;2026-10-23;22952;2458;189;220;;0:24;#мифы #кофе #факты;Мифы о кофе
+example.competitor.one;TikTok;https://www.tiktok.com/@example.competitor.one/video/7400000000000000018;Тихое утро с флэт уайтом;2026-11-29;8087;190;14;17;;1:04;#утро #кофе #ритуал;Утренний ритуал
+example.competitor.one;TikTok;https://www.tiktok.com/@example.competitor.one/video/7400000000000000019;Что происходит за стойкой в час пик;2026-10-15;22366;1558;119;139;;0:31;#бариста #закулисье #кофейня;Закулисье
+example.competitor.one;TikTok;https://www.tiktok.com/@example.competitor.one/video/7400000000000000020;Кофе и город до 8 утра;2026-11-30;8581;345;26;30;;0:15;#утро #кофе #ритуал;Утренний ритуал
+example.competitor.one;TikTok;https://www.tiktok.com/@example.competitor.one/video/7400000000000000021;Как мы открываем смену в 7:00;2026-11-08;13539;530;40;47;;0:18;#бариста #закулисье #кофейня;Закулисье
+example.competitor.one;TikTok;https://www.tiktok.com/@example.competitor.one/video/7400000000000000022;Мой ритуал перед работой;2026-10-31;23024;1070;82;96;;0:38;#утро #кофе #ритуал;Утренний ритуал
+example.competitor.two;Instagram;https://www.instagram.com/reel/EXAMPLE023/;Сироп из апельсина своими руками;2026-10-13;6803;288;22;25;33;0:52;#кофедома #рецепт #латте;Рецепты дома
+example.competitor.two;Instagram;https://www.instagram.com/reel/EXAMPLE024/;Утро в кофейне без звука;2026-12-06;2673;84;6;7;9;0:24;#утро #кофе #ритуал;Утренний ритуал
+example.competitor.two;Instagram;https://www.instagram.com/reel/EXAMPLE025/;Как мы открываем смену в 7:00;2026-11-18;4724;314;24;28;36;0:12;#бариста #закулисье #кофейня;Закулисье
+example.competitor.two;Instagram;https://www.instagram.com/reel/EXAMPLE026/;Капучино в турке: проверяем;2026-10-31;5490;350;26;31;40;0:12;#кофедома #рецепт #латте;Рецепты дома
+example.competitor.two;Instagram;https://www.instagram.com/reel/EXAMPLE027/;Кофе и город до 8 утра;2026-10-30;11554;505;38;45;58;0:31;#утро #кофе #ритуал;Утренний ритуал
+example.competitor.two;Instagram;https://www.instagram.com/reel/EXAMPLE028/;Тихое утро с флэт уайтом;2026-12-02;8351;230;17;20;26;1:04;#утро #кофе #ритуал;Утренний ритуал
+example.competitor.two;Instagram;https://www.instagram.com/reel/EXAMPLE029/;Мой ритуал перед работой;2026-12-04;3777;168;12;15;19;0:18;#утро #кофе #ритуал;Утренний ритуал
+example.competitor.two;Instagram;https://www.instagram.com/reel/EXAMPLE030/;Арабика всегда лучше? Разбираем;2026-10-17;17908;1404;108;126;162;0:18;#мифы #кофе #факты;Мифы о кофе
+example.competitor.two;Instagram;https://www.instagram.com/reel/EXAMPLE031/;Три мифа о кофеине;2026-10-26;23953;2051;157;184;236;0:12;#мифы #кофе #факты;Мифы о кофе
+example.competitor.two;Instagram;https://www.instagram.com/reel/EXAMPLE032/;Капучино в турке: проверяем;2026-11-06;18009;1055;81;94;121;0:38;#кофедома #рецепт #латте;Рецепты дома
+example.competitor.two;Instagram;https://www.instagram.com/reel/EXAMPLE033/;Как выбираем зерно;2026-10-30;10165;629;48;56;72;0:24;#бариста #закулисье #кофейня;Закулисье

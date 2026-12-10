@@ -1,36 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useWorkspace } from "./app-shell";
-import { useCompetitorAccounts } from "./competitor-context";
-import { EmptyState, Icon, Modal, PageHeading, Panel, PlatformBadge } from "./ui";
+import { useComments, useCompetitorAccounts, usePosts } from "./competitor-context";
+import { useProjects } from "./project-context";
+import { EmptyState, Icon, PageHeading, Panel, PlatformBadge } from "./ui";
 import { TeamNotesModal } from "./team-notes-modal";
-import { demoVideos, type Video } from "@/lib/demo-data";
-import { dateRangeDays, filterVideosByDateRange, formatDate, formatDateRange, previousDateRange, shiftDate, summarizeVideos, type DateRange } from "@/lib/date-range";
-
-const publicationExamples = [
-  { title: "Маленький ритуал большого города", account: "@daily.brew", platform: "TikTok" as const, views: "184,2 тыс.", er: "9,4%", duration: "0:24", variant: 0, idea: "Первый кофе, свет из окна и город, который ещё не проснулся. Знакомые детали помогают зрителю узнать своё утро." },
-  { title: "По ту сторону кофейной стойки", account: "@slowclub.coffee", platform: "Instagram" as const, views: "126,8 тыс.", er: "8,6%", duration: "0:31", variant: 1, idea: "Бариста рассказывает, почему выбирает именно эти зёрна. Живой рассказ и кадры процесса вместо рекламного объявления." },
-  { title: "Кофе без спешки: 3 простых шага", account: "@bean.and.co", platform: "Instagram" as const, views: "98,6 тыс.", er: "7,9%", duration: "0:19", variant: 2, idea: "Три коротких совета для домашнего кофе. Понятная структура и полезные детали мотивируют сохранить публикацию." },
-];
-
-function CoffeePoster({ variant }: { variant: number }) {
-  if (variant === 1) return <svg viewBox="0 0 320 200" className="h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="320" height="200" fill="#424b3c"/><circle cx="267" cy="95" r="98" fill="#eeb28b"/><path d="M205 68h70v56c0 42-70 42-70 0V68Z" fill="#fbf2df"/><path d="M275 79c39-10 39 43 0 37" fill="none" stroke="#fbf2df" strokeWidth="12"/><path d="M218 53c-15-15 10-18 0-30m23 30c-15-15 10-18 0-30" stroke="#fbf2df" strokeWidth="2" fill="none"/><text x="22" y="47" fill="#ebeadf" fontSize="10" letterSpacing="3">SLOW CLUB</text><text x="20" y="90" fill="#ebeadf" fontSize="36" fontWeight="600" letterSpacing="-1">meet your</text><text x="20" y="133" fill="#ebeadf" fontSize="42" fontStyle="italic" fontFamily="Georgia,serif">barista.</text><path d="M24 165h75" stroke="#e8a783" strokeWidth="2"/></svg>;
-  if (variant === 2) return <svg viewBox="0 0 320 200" className="h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="320" height="200" fill="#e7eacb"/><path d="M0 175 320 45M0 210 320 80M0 245 320 115" stroke="#cdd5ad" strokeWidth="22"/><text x="21" y="37" fill="#697149" fontSize="10" letterSpacing="3">A LITTLE COFFEE GUIDE</text><text x="20" y="82" fill="#4c5735" fontSize="42" fontWeight="700" letterSpacing="-2">LESS RUSH.</text><text x="20" y="123" fill="#4c5735" fontSize="42" fontWeight="700" letterSpacing="-2">MORE</text><text x="20" y="164" fill="#4c5735" fontSize="42" fontWeight="700" letterSpacing="-2">COFFEE.</text><circle cx="273" cy="148" r="29" fill="#f6f4e3"/><ellipse cx="273" cy="148" rx="20" ry="20" fill="#8c644a"/><path d="M267 141c14-11 22 12 5 14-13-2-9-11-5-14" stroke="#e8d6b9" strokeWidth="3" fill="none"/></svg>;
-  return <svg viewBox="0 0 320 200" className="h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="320" height="200" fill="#ead8bf"/><path d="M0 0h320v200H0Z" fill="#efdfca"/><path d="m175 0 80 200M225 0l80 200" stroke="#e1c9ac" strokeWidth="30"/><ellipse cx="232" cy="145" rx="57" ry="16" fill="#beac91" opacity=".35"/><circle cx="228" cy="104" r="57" fill="#faf2e1"/><circle cx="228" cy="104" r="44" fill="#9b7252"/><circle cx="228" cy="104" r="39" fill="#bc946a"/><path d="M229 127c-27-21-30-40-13-38 8 0 12 7 13 12 4-15 20-19 21-6 1 11-10 23-21 32Z" fill="#f0dfbe"/><text x="21" y="36" fill="#7a654d" fontSize="10" letterSpacing="3">THE EVERYDAY EDIT</text><text x="19" y="92" fill="#4a4938" fontSize="39" fontWeight="600" letterSpacing="-2">slow</text><text x="19" y="131" fill="#4a4938" fontSize="36" fontStyle="italic" fontFamily="Georgia,serif">mornings.</text><text x="23" y="168" fill="#7a654d" fontSize="9" letterSpacing="2">ONE CUP AT A TIME</text></svg>;
-}
+import { useWorkspaceAccess } from "./workspace-context";
+import { compactNumber, downloadText, percent, type Post } from "@/lib/data";
+import { commentSummary, dateRangeDays, durationBuckets, engagementRate, formatDate, formatDateRange, growth, inRange, previousDateRange, shiftDate, summarize, tagStats, topicStats, type DateRange } from "@/lib/analytics";
+import { deniedReason } from "@/lib/permissions";
 
 const compact = (value: number) => new Intl.NumberFormat("ru-RU", { notation: "compact", maximumFractionDigits: 2 }).format(value);
-function TrendChart({ metric, dateRange, videos }: { metric: "views" | "er"; dateRange: DateRange; videos: Video[] }) {
+
+function TrendChart({ metric, dateRange, posts }: { metric: "views" | "er"; dateRange: DateRange; posts: Post[] }) {
   const gradientId = useId();
   const [hover, setHover] = useState<number | null>(null);
   const days = dateRangeDays(dateRange);
   const bucketCount = Math.min(15, days);
   const buckets = Array.from({ length: bucketCount }, (_, index) => ({ from: shiftDate(dateRange.from, Math.floor(index * days / bucketCount)), to: shiftDate(dateRange.from, Math.floor((index + 1) * days / bucketCount) - 1) }));
   const valuesFor = (offset: number) => buckets.map((bucket) => {
-    const stats = summarizeVideos(filterVideosByDateRange({ from: shiftDate(bucket.from, offset), to: shiftDate(bucket.to, offset) }, videos));
-    return metric === "views" ? stats.views : stats.er;
+    const stats = summarize(inRange(posts, { from: shiftDate(bucket.from, offset), to: shiftDate(bucket.to, offset) }));
+    return metric === "views" ? stats.views : stats.er ?? 0;
   });
   const values = valuesFor(0);
   const previousValues = valuesFor(-days);
@@ -65,72 +57,98 @@ function TrendChart({ metric, dateRange, videos }: { metric: "views" | "er"; dat
   </div>;
 }
 
+
+const change = (value: number | null) => value === null ? "нет данных для сравнения" : `${value >= 0 ? "+" : ""}${value.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}% к прошлому периоду`;
+
+/** Подсказка «pleep заметил»: самый заметный сигнал в данных периода, без выдумок. */
+function insightFor(posts: Post[]) {
+  if (posts.length < 3) return null;
+  const topics = topicStats(posts).filter((item) => item.posts >= 2 && item.er !== null);
+  const buckets = durationBuckets(posts).filter((item) => item.posts >= 2 && item.er !== null);
+  const overall = summarize(posts).er;
+  const bestTopic = topics[0];
+  const bestDuration = [...buckets].sort((a, b) => (b.er ?? 0) - (a.er ?? 0))[0];
+  if (bestTopic && overall && bestTopic.er! > overall * 1.15) return { title: `Тема «${bestTopic.topic}» вовлекает лучше`, text: `ER ${percent(bestTopic.er)} против ${percent(overall)} в среднем по ${posts.length} публикациям. Выборка по теме: ${bestTopic.posts}.`, prompt: bestTopic.topic };
+  if (bestDuration && overall && bestDuration.er! > overall * 1.15) return { title: `Ролики ${bestDuration.label} работают лучше`, text: `ER ${percent(bestDuration.er)} против ${percent(overall)} в среднем. Публикаций этой длины: ${bestDuration.posts}.`, prompt: `короткий ролик ${bestDuration.label}` };
+  const leader = [...posts].filter((post) => post.views !== null).sort((a, b) => (b.views ?? 0) - (a.views ?? 0))[0];
+  return leader ? { title: "Разберите лидера периода", text: `«${leader.title}» — ${compactNumber(leader.views)} просмотров. Посмотрите, чем он отличается: первые секунды, длительность, тема.`, prompt: leader.topic || leader.title } : null;
+}
+
 export default function Dashboard() {
   const { dateRange, toast } = useWorkspace();
+  const access = useWorkspaceAccess();
   const [accounts] = useCompetitorAccounts();
+  const [posts] = usePosts();
+  const [comments] = useComments();
+  const [projects] = useProjects();
   const [metric, setMetric] = useState<"views" | "er">("views");
-  const [selected, setSelected] = useState<number | null>(null);
   const [notesTarget, setNotesTarget] = useState<{ id: string; title: string } | null>(null);
-  const sourceVideos = demoVideos.filter((video) => accounts.some((account) => account.handle === video.account && account.platform === video.platform));
-  const videos = filterVideosByDateRange(dateRange, sourceVideos);
-  const totals = summarizeVideos(videos);
-  const previous = summarizeVideos(filterVideosByDateRange(previousDateRange(dateRange), sourceVideos));
-  const totalViews = totals.views;
+  const current = useMemo(() => inRange(posts, dateRange), [posts, dateRange]);
+  const totals = summarize(current);
+  const previous = summarize(inRange(posts, previousDateRange(dateRange)));
   const periodLabel = formatDateRange(dateRange);
-  const change = (current: number, before: number) => before ? `${current >= before ? "+" : ""}${((current - before) / before * 100).toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%` : "нет данных";
-  const publications = [...videos].sort((a, b) => b.views - a.views).slice(0, 3).map((video, index) => ({ ...video, account: `@${video.account}`, views: compact(video.views), er: `${summarizeVideos([video]).er.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}%`, duration: `0:${String(video.duration).padStart(2, "0")}`, variant: index, idea: publicationExamples.find((example) => example.title === video.title)?.idea ?? `Публикация на тему «${video.topic}» от ${formatDate(video.date)}. Изучите подачу и структуру, чтобы подготовить свою историю.` }));
-  const selectedPublication = selected === null ? null : publications[selected] ?? null;
-  const topics = Object.entries(videos.reduce<Record<string, number>>((result, video) => { result[video.topic] = (result[video.topic] ?? 0) + video.comments; return result; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([title, count], index) => ({ title, count: `${Math.round(count / (totals.comments || 1) * 100)}%`, width: `${count / (totals.comments || 1) * 100}%`, color: ["#a1b58c", "#e3b798", "#c6cbbc"][index] }));
-  const tags = [...new Set(videos.flatMap((video) => video.tags))].slice(0, 4);
-  const stats = [
-    { label: "Всего просмотров", value: compact(totalViews), change: change(totalViews, previous.views), icon: "eye" },
-    { label: "Вовлечённость · ER", value: totalViews ? `${totals.er.toLocaleString("ru-RU", {maximumFractionDigits: 1})}%` : "—", change: previous.views && totalViews ? `${totals.er >= previous.er ? "+" : ""}${(totals.er - previous.er).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} п.п.` : "нет данных", icon: "heart" },
-    { label: "Видео в исследовании", value: String(totals.videos), change: change(totals.videos, previous.videos), icon: "video" },
-    { label: "Комментариев у публикаций", value: compact(totals.comments), change: change(totals.comments, previous.comments), icon: "message" },
+  const accountOf = (id: string) => accounts.find((account) => account.id === id);
+  const top = [...current].sort((a, b) => (b.views ?? -1) - (a.views ?? -1)).slice(0, 3);
+  const tags = tagStats(current).slice(0, 5);
+  const periodComments = comments.filter((comment) => current.some((post) => post.id === comment.postId));
+  const audience = commentSummary(periodComments);
+  const insight = insightFor(current);
+  const steps = [
+    { done: projects.length > 0, title: "Создайте проект", href: "/projects/" },
+    { done: accounts.length > 0, title: "Добавьте свой аккаунт и конкурентов", href: "/competitors/" },
+    { done: posts.length > 0, title: "Внесите публикации или загрузите CSV", href: "/posts/" },
+    { done: comments.length > 0, title: "Вставьте комментарии аудитории", href: "/posts/" },
+    { done: comments.some((comment) => comment.analysis), title: "Разберите комментарии с AI", href: "/comments/" },
   ];
+  const stats = [
+    { label: "Просмотры", value: totals.postsWithViews ? compact(totals.views) : "—", change: change(growth(totals.views, previous.views)), icon: "eye" },
+    { label: "Вовлечённость · ER", value: percent(totals.er), change: totals.er !== null && previous.er !== null ? `${totals.er >= previous.er ? "+" : ""}${(totals.er - previous.er).toLocaleString("ru-RU", { maximumFractionDigits: 1 })} п.п. к прошлому периоду` : "нет данных для сравнения", icon: "heart" },
+    { label: "Публикаций за период", value: String(totals.posts), change: change(growth(totals.posts, previous.posts)), icon: "video" },
+    { label: "Комментариев (по статистике)", value: compact(totals.comments), change: change(growth(totals.comments, previous.comments)), icon: "message" },
+  ];
+
   function downloadOverview() {
-    const text = `PLEEP·PEEP / SLOW COFFEE\nОбзор учебной выборки: ${periodLabel}\n\n${stats.map((stat) => `${stat.label}: ${stat.value}`).join("\n")}\n\n${accounts.length} демонстрационных аккаунтов TikTok и Instagram.\nER = (лайки + комментарии + репосты + сохранения) / просмотры × 100%.\n\nВсе показатели вымышлены и предназначены для демонстрации интерфейса.`;
-    const url = URL.createObjectURL(new Blob(["\ufeff", text], { type: "text/plain;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = "pleep-peep-overview.txt"; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); toast("Обзор скачан в текстовом формате");
+    const lines = [`PLEEP·PEEP — обзор за ${periodLabel}`, "", ...stats.map((stat) => `${stat.label}: ${stat.value} (${stat.change})`), "", `Аккаунтов: ${accounts.length}. Публикаций за период: ${current.length}.`, "Лучшие публикации:", ...top.map((post, index) => `${index + 1}. ${post.title} — @${accountOf(post.accountId)?.handle ?? "?"}, просмотры ${compactNumber(post.views)}, ER ${percent(engagementRate(post, "views"))}`), "", "ER = (лайки + комментарии + репосты + сохранения) / просмотры × 100%. Источник: публикации, внесённые командой."];
+    downloadText("pleep-peep-overview.txt", lines.join("\n"));
+    toast("Обзор скачан");
   }
-  return <>
-    <PageHeading eyebrow="СОБИРАЕМ СИГНАЛЫ. НАХОДИМ СМЫСЛЫ." title="Обзор проекта" description="Ваш контент, на шаг впереди. Посмотрим, что привлекло внимание аудитории.">
-      <button onClick={downloadOverview} className="btn btn-secondary"><Icon name="download" size={16}/>Скачать обзор</button>
-    </PageHeading>
-    <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
-      {stats.map((stat) => <Panel key={stat.label} className="relative overflow-hidden p-4 sm:p-5"><div className="mb-5 flex items-center justify-between gap-2"><span className="text-xs text-muted">{stat.label}</span><Icon name={stat.icon} size={17} className="text-[#b2b9a9]"/></div><p className="text-[27px] leading-none font-semibold tracking-[-1px] sm:text-[31px]">{stat.value}</p><div className="mt-4 flex items-center gap-1 text-[11px] text-positive"><span className={`font-semibold ${stat.change.startsWith("-") ? "text-danger" : ""}`}>{stat.change}</span><span className="ml-1 hidden text-muted sm:inline">к пред. периоду</span></div></Panel>)}
+
+  if (!posts.length) return <>
+    <PageHeading eyebrow="ДОБРО ПОЖАЛОВАТЬ" title="Начнём с данных" description="Аналитика появится, как только в пространстве будут публикации. Пять шагов — и у вас первый отчёт."/>
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]">
+      <Panel className="p-6"><ol className="space-y-3">{steps.map((step, index) => <li key={step.title}><Link href={step.href} className="flex items-center gap-3 rounded-xl border border-border bg-canvas p-4 text-sm hover:border-[#b9c1b4]"><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${step.done ? "bg-success-soft text-positive" : "bg-soft text-ink"}`}>{step.done ? <Icon name="check" size={14}/> : index + 1}</span><span className={step.done ? "text-muted line-through" : "font-medium"}>{step.title}</span><Icon name="arrow-right" size={15} className="ml-auto text-muted"/></Link></li>)}</ol></Panel>
+      <section className="rounded-[22px] bg-sand p-6 text-xs leading-6 text-muted"><h2 className="text-base font-semibold text-ink">Откуда брать данные</h2><p className="mt-3"><b className="text-ink">TikTok:</b> TikTok Studio → Аналитика → Контент → экспорт, или скопируйте цифры из статистики ролика.</p><p className="mt-2"><b className="text-ink">Instagram:</b> Meta Business Suite → Статистика → Контент → Экспорт данных.</p><p className="mt-2"><b className="text-ink">Конкуренты:</b> просмотры, лайки и комментарии видны под публикацией — внесите их вручную.</p><Link href="/posts/" className="btn btn-primary mt-5">К публикациям<Icon name="arrow-right" size={15}/></Link></section>
     </div>
+  </>;
+
+  return <>
+    <PageHeading eyebrow="СОБИРАЕМ СИГНАЛЫ. НАХОДИМ СМЫСЛЫ." title="Обзор" description={`Аккаунтов: ${accounts.length} · публикаций за период: ${current.length} из ${posts.length}.`}>
+      <button onClick={downloadOverview} className="btn btn-secondary" disabled={!access.can("exportReports")} title={deniedReason(access.role, "exportReports")}><Icon name="download" size={16}/>Скачать обзор</button>
+    </PageHeading>
+    {steps.some((step) => !step.done) && <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 text-xs"><span className="text-muted">Осталось:</span>{steps.filter((step) => !step.done).map((step) => <Link key={step.title} href={step.href} className="badge hover:text-ink">{step.title}</Link>)}</div>}
+    <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">{stats.map((stat) => <Panel key={stat.label} className="p-4 sm:p-5"><div className="mb-5 flex items-center justify-between gap-2"><span className="text-xs text-muted">{stat.label}</span><Icon name={stat.icon} size={17} className="text-[#b2b9a9]"/></div><p className="text-[27px] leading-none font-semibold tracking-tight">{stat.value}</p><p className="mt-3 text-[11px] text-muted">{stat.change}</p></Panel>)}</div>
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.9fr)_minmax(270px,1fr)]">
       <Panel className="min-w-0 p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-[16px] font-semibold tracking-tight">Как меняется внимание</h2><p className="mt-1.5 text-xs text-muted">Все платформы · аккаунтов: {accounts.length} · {periodLabel}</p></div><div className="flex rounded-lg bg-canvas p-1 text-xs">{([{ key: "views", name: "Просмотры" }, { key: "er", name: "ER" }] as const).map((item) => <button key={item.key} aria-pressed={metric === item.key} onClick={() => setMetric(item.key)} className={`rounded-md px-3 py-1.5 transition-colors ${metric === item.key ? "bg-white font-semibold text-ink shadow-sm" : "text-muted hover:text-ink"}`}>{item.name}</button>)}</div></div>
-        {totalViews ? <TrendChart key={`${dateRange.from}-${dateRange.to}`} metric={metric} dateRange={dateRange} videos={sourceVideos}/> : <EmptyState title="Пока нет показателей" description="За выбранные даты нет публикаций. Выберите другой период в календаре."/>}
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-[16px] font-semibold tracking-tight">Как меняется внимание</h2><p className="mt-1.5 text-xs text-muted">{periodLabel} · сравнение с предыдущим периодом</p></div><div className="flex gap-1 rounded-xl bg-canvas p-1" role="group" aria-label="Показатель">{(["views", "er"] as const).map((item) => <button key={item} aria-pressed={metric === item} onClick={() => setMetric(item)} className={`rounded-lg px-3 py-1.5 text-xs font-medium ${metric === item ? "bg-ink text-white" : "text-muted"}`}>{item === "views" ? "Просмотры" : "ER"}</button>)}</div></div>
+        {current.length ? <TrendChart key={`${dateRange.from}-${dateRange.to}-${metric}`} metric={metric} dateRange={dateRange} posts={posts}/> : <EmptyState title="За период публикаций нет" description="Выберите другой период в календаре вверху или добавьте публикации."/>}
       </Panel>
       <section className="relative flex flex-col overflow-hidden rounded-[22px] bg-[#fae6d9] p-6">
-        <div className="mb-5 flex items-center justify-between"><span className="inline-flex items-center gap-1.5 rounded-full border border-[#e9bd9f] px-2.5 py-1 text-[11px] font-semibold tracking-wider text-[#a46644]"><Icon name="sparkles" size={12}/>PLEEP ЗАМЕТИЛ</span><Icon name="sparkles" size={25} className="text-[#d48657]"/></div>
-        <h2 className="max-w-[270px] text-[26px] leading-[1.22] font-semibold tracking-[-1px]">Покажите процесс.<br/>Он интереснее,<br/>чем кажется.</h2>
-        <p className="mt-4 max-w-xs text-xs leading-[1.9] text-[#96795f]">Идея для следующего ролика: покажите процесс приготовления напитка и людей за кофейной стойкой.</p>
-        <div className="mt-5 flex items-start gap-2.5 rounded-xl bg-white/55 p-3 text-xs leading-5 text-[#88694f]"><Icon name="coffee" size={19} className="mt-1 shrink-0"/><span>Попробуйте снять, как рождается ваш фирменный напиток.</span></div>
-        <Link href="/ai-studio" className="mt-5 flex items-center justify-between border-t border-[#ebcbb5] pt-4 text-xs font-semibold text-[#8b5033]">Превратить в сценарий<Icon name="arrow-up-right" size={17}/></Link>
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#e9bd9f] px-2.5 py-1 text-[11px] font-semibold tracking-wider text-[#a46644]"><Icon name="sparkles" size={12}/>PLEEP ЗАМЕТИЛ</span>
+        {insight ? <><h2 className="mt-5 text-[22px] leading-[1.25] font-semibold tracking-tight">{insight.title}</h2><p className="mt-3 text-xs leading-[1.9] text-[#96795f]">{insight.text}</p><Link href={`/ai-studio/?topic=${encodeURIComponent(insight.prompt)}`} className="mt-auto flex items-center justify-between border-t border-[#ebcbb5] pt-4 text-xs font-semibold text-[#8b5033]">Превратить в сценарий<Icon name="arrow-up-right" size={17}/></Link></>
+          : <><h2 className="mt-5 text-[22px] leading-[1.25] font-semibold tracking-tight">Нужно больше публикаций</h2><p className="mt-3 text-xs leading-[1.9] text-[#96795f]">Чтобы заметить закономерность, нужно хотя бы 3 публикации за период. Сейчас: {current.length}.</p></>}
+        <p className="mt-4 text-[11px] text-[#a88a70]">Правило: тема или длительность с ER выше среднего на 15% при выборке от 2 публикаций.</p>
       </section>
     </div>
     <div className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.9fr)_minmax(270px,1fr)]">
-      <Panel className="min-w-0 p-5 sm:p-6"><div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-[16px] font-semibold tracking-tight">Контент, который заметили</h2><p className="mt-1.5 text-xs text-muted">Публикации с наибольшими просмотрами за выбранный период</p></div><Link href="/competitors" className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-accent">Все конкуренты<Icon name="arrow-right" size={13}/></Link></div>
-        <div className="grid gap-5 sm:grid-cols-3">{publications.map((publication, index) => <button key={publication.title} onClick={() => setSelected(index)} className="group min-w-0 text-left" aria-label={`Открыть карточку: ${publication.title}`}><div className="relative h-[150px] overflow-hidden rounded-xl bg-soft transition-transform group-hover:-translate-y-1 sm:h-[126px] 2xl:h-[157px]"><CoffeePoster variant={publication.variant}/><span className="absolute right-2 bottom-2 rounded bg-black/50 px-1.5 py-0.5 text-[11px] text-white">{publication.duration}</span><span className="absolute top-2 left-2"><PlatformBadge platform={publication.platform} compact/></span></div><p className="mt-3 text-[11px] text-muted">{publication.account}</p><h3 className="mt-1.5 min-h-9 text-xs leading-[1.6] font-semibold group-hover:text-accent">{publication.title}</h3><div className="mt-3 flex items-center justify-between text-[11px] text-muted"><span className="inline-flex items-center gap-1"><Icon name="eye" size={12}/>{publication.views}</span><span className="font-medium text-positive">ER {publication.er}</span></div></button>)}</div>{!publications.length && <p className="py-6 text-xs text-muted">В этом периоде публикаций нет.</p>}
+      <Panel className="min-w-0 p-5 sm:p-6"><div className="mb-5 flex items-center justify-between gap-3"><div><h2 className="text-[16px] font-semibold tracking-tight">Контент, который заметили</h2><p className="mt-1.5 text-xs text-muted">Публикации периода с наибольшим числом просмотров</p></div><Link href="/analytics/" className="text-xs font-semibold text-accent">Вся аналитика</Link></div>
+        {top.length ? <div className="grid gap-4 sm:grid-cols-3">{top.map((post, index) => { const account = accountOf(post.accountId); return <div key={post.id} className="flex min-w-0 flex-col rounded-2xl border border-border bg-canvas p-4"><div className="flex items-center justify-between"><span className="text-[28px] font-semibold text-[#c9cfc1]">0{index + 1}</span>{account && <PlatformBadge platform={account.platform}/>}</div><p className="mt-3 line-clamp-2 text-sm font-semibold leading-snug">{post.url ? <a href={post.url} target="_blank" rel="noreferrer noopener" className="hover:text-accent">{post.title}</a> : post.title}</p><p className="mt-1 text-xs text-muted">@{account?.handle ?? "?"} · {formatDate(post.date, true)}</p><div className="mt-auto flex justify-between pt-4 text-xs"><span><b>{compactNumber(post.views)}</b> <span className="text-muted">просм.</span></span><span><b>{percent(engagementRate(post, "views"))}</b> <span className="text-muted">ER</span></span></div><button className="mt-3 text-left text-xs text-muted hover:text-accent" onClick={() => setNotesTarget({ id: post.id, title: post.title })}><Icon name="message" size={12} className="mr-1 inline"/>Заметки команды</button></div>; })}</div> : <p className="text-xs text-muted">Нет публикаций за период.</p>}
       </Panel>
-      <Panel className="p-6"><div className="mb-5 flex items-center justify-between"><h2 className="text-[16px] font-semibold tracking-tight">О чём говорят</h2><span className="badge">ТОП-3</span></div><div className="space-y-5">{topics.map((topic) => <div key={topic.title}><div className="mb-2 flex justify-between text-xs"><span className="text-[#6f7768]">{topic.title}</span><span className="font-medium">{topic.count}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full" style={{ width: topic.width, background: topic.color }}/></div></div>)}</div><div className="mt-6 border-t border-border pt-4"><p className="mb-3 text-[11px] font-semibold tracking-wide text-muted">ХЕШТЕГИ В ФОКУСЕ</p><div className="flex flex-wrap gap-2">{tags.map((tag) => <Link key={tag} href="/ai-studio" className="rounded-md bg-canvas px-2 py-1.5 text-[11px] text-[#7b856f] hover:bg-[#e8eddc]">{tag}</Link>)}</div></div></Panel>
+      <Panel className="p-6"><h2 className="text-[16px] font-semibold tracking-tight">Аудитория и хештеги</h2>
+        {audience.analyzed ? <div className="mt-4 text-xs"><p className="text-muted">Разобрано комментариев: {audience.analyzed}{!audience.reliable && " — выборка небольшая, выводы предварительные"}</p><div className="mt-3 flex h-2 overflow-hidden rounded-full bg-soft"><span className="bg-positive" style={{ width: `${audience.positive / audience.analyzed * 100}%` }}/><span className="bg-[#c9cfc1]" style={{ width: `${audience.neutral / audience.analyzed * 100}%` }}/><span className="bg-danger" style={{ width: `${audience.negative / audience.analyzed * 100}%` }}/></div><ul className="mt-4 space-y-2">{audience.categories.slice(0, 3).map(([name, count]) => <li key={name} className="flex justify-between"><span>{name}</span><b>{count}</b></li>)}</ul></div> : <p className="mt-4 text-xs leading-6 text-muted">Комментарии ещё не разобраны. <Link href="/comments/" className="font-semibold text-accent">Разобрать с AI</Link></p>}
+        <div className="mt-6 border-t border-border pt-4"><p className="text-xs text-muted">Частые хештеги периода</p><div className="mt-3 flex flex-wrap gap-2">{tags.length ? tags.map((tag) => <Link key={tag.tag} href="/hashtags/" className="badge hover:text-ink">{tag.tag} · {tag.posts}</Link>) : <span className="text-xs text-muted">Хештеги не указаны</span>}</div></div>
+      </Panel>
     </div>
-    <p className="mt-5 flex items-start gap-2 text-[11px] leading-5 text-muted"><Icon name="info" size={13} className="mt-0.5 shrink-0"/><span>Все аккаунты и показатели вымышлены. ER = (лайки + комментарии + репосты + сохранения) / просмотры × 100%. Источник: учебная выборка, август — октябрь 2026.</span></p>
-    <Modal open={selectedPublication !== null} onClose={() => setSelected(null)} title={selectedPublication?.title ?? "Публикация"} description="Карточка демонстрационной публикации">
-      {selectedPublication && <><div className="h-60 overflow-hidden rounded-2xl"><CoffeePoster variant={selectedPublication.variant}/></div><div className="mt-5 flex items-center justify-between"><PlatformBadge platform={selectedPublication.platform}/><span className="text-xs text-muted">{selectedPublication.account}</span></div><p className="mt-5 text-sm leading-7 text-muted">{selectedPublication.idea}</p><div className="mt-5 flex gap-6 rounded-xl bg-canvas p-4"><div><p className="text-xs text-muted">Просмотры</p><p className="mt-1 text-lg font-semibold">{selectedPublication.views}</p></div><div><p className="text-xs text-muted">Вовлечённость</p><p className="mt-1 text-lg font-semibold">{selectedPublication.er}</p></div></div><div className="mt-6 flex flex-col gap-2.5"><button type="button" onClick={() => setNotesTarget({ id: selectedPublication.title, title: selectedPublication.title })} className="btn btn-secondary w-full"><Icon name="message" size={16}/>Заметки команды к публикации</button><Link href="/ai-studio" onClick={() => setSelected(null)} className="btn btn-primary w-full">Создать свою историю<Icon name="arrow-right" size={16}/></Link></div></>}
-    </Modal>
-    {notesTarget && (
-      <TeamNotesModal
-        open={Boolean(notesTarget)}
-        onClose={() => setNotesTarget(null)}
-        targetId={notesTarget.id}
-        targetTitle={notesTarget.title}
-        toast={toast}
-      />
-    )}
+    <p className="mt-5 flex items-start gap-2 text-[11px] leading-5 text-muted"><Icon name="info" size={13} className="mt-0.5 shrink-0"/><span>Источник: публикации, внесённые командой. ER = (лайки + комментарии + репосты + сохранения) / просмотры × 100%, считается только по публикациям с известными просмотрами ({totals.postsWithViews} из {totals.posts}).</span></p>
+    {notesTarget && <TeamNotesModal open onClose={() => setNotesTarget(null)} targetId={notesTarget.id} targetTitle={notesTarget.title} toast={toast}/>}
   </>;
 }

@@ -1,9 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 const paths: Record<string, ReactNode> = {
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></>,
+  "mic-off": <><path d="M15 9.3V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 5.1 2.1M19 11a7 7 0 0 1-1.2 3.9M5 11a7 7 0 0 0 11.3 5.5M12 18v3M3 3l18 18"/></>,
+  headphones: <path d="M4 15v-3a8 8 0 0 1 16 0v3M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2v-3Zm16 0a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2v-3Z"/>,
+  "headphones-off": <><path d="M4 15v-3a8 8 0 0 1 13.7-5.6M20 12v3M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2v-3Zm16 0v3a2 2 0 0 1-2 2h-1v-6"/><path d="M3 3l18 18"/></>,
+  camera: <><path d="M15 10l5-3v10l-5-3"/><rect x="3" y="6" width="12" height="12" rx="3"/></>,
+  "camera-off": <><path d="M15 10l5-3v10l-5-3M11 6h1a3 3 0 0 1 3 3v1M15 15v0a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9a3 3 0 0 1 2-2.8"/><path d="M3 3l18 18"/></>,
+  screen: <><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M12 13V7m-3 3 3-3 3 3"/></>,
+  "phone-off": <path d="M10.7 13.3a13 13 0 0 1-2.4-3.2l1.5-1.5a1.6 1.6 0 0 0 .3-1.8L9 4.3a1.6 1.6 0 0 0-1.8-.9L4.4 4A1.6 1.6 0 0 0 3 5.6 16.5 16.5 0 0 0 7.8 16m3.5 2.2A16.5 16.5 0 0 0 18.4 21a1.6 1.6 0 0 0 1.6-1.4l.6-2.8a1.6 1.6 0 0 0-.9-1.8l-2.5-1.1a1.6 1.6 0 0 0-1.8.3l-1.5 1.5M3 21 21 3"/>,
+  phone: <path d="M5.6 3A1.6 1.6 0 0 0 4 4.6 16.4 16.4 0 0 0 19.4 20a1.6 1.6 0 0 0 1.6-1.6v-2.8a1.6 1.6 0 0 0-1.1-1.5l-2.7-.9a1.6 1.6 0 0 0-1.7.4l-1.2 1.2a12 12 0 0 1-5.1-5.1l1.2-1.2a1.6 1.6 0 0 0 .4-1.7l-.9-2.7A1.6 1.6 0 0 0 8.4 3H5.6Z"/>,
+  smile: <><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9.5v.1M15 9.5v.1"/></>,
+  reply: <path d="M10 8 5 12l5 4M5 12h10a5 5 0 0 1 5 5v1"/>,
+  hashtag: <path d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18"/>,
+  maximize: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>,
   grid: <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
   chart: <><path d="M4 3v17h17M8 15l4-5 4 2 5-7"/><path d="M17 5h4v4"/></>,
   users: <><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-3.87"/><circle cx="9.5" cy="7" r="4"/><path d="M16 3a4 4 0 0 1 0 8"/></>,
@@ -11,6 +24,11 @@ const paths: Record<string, ReactNode> = {
   search: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></>,
   plus: <path d="M12 5v14M5 12h14"/>,
   "arrow-up-right": <path d="M6 18 18 6M6 6h12v12"/>,
+  "arrow-left": <path d="M19 12H5m6-6-6 6 6 6"/>,
+  "panel-left": <><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></>,
+  "panel-left-open": <><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M13 10l2 2-2 2"/></>,
+  "panel-left-close": <><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 10l-2 2 2 2"/></>,
+  logout: <><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/></>,
   "arrow-right": <path d="M4 12h16m-6-6 6 6-6 6"/>,
   "arrow-up": <path d="M12 19V5m-6 6 6-6 6 6"/>,
   "chevron-down": <path d="m6 9 6 6 6-6"/>,
@@ -60,8 +78,8 @@ const paths: Record<string, ReactNode> = {
   send: <><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></>,
 };
 
-export function Icon({ name, size = 20, className = "" }: { name: string; size?: number; className?: string }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>{paths[name] ?? paths.sparkles}</svg>;
+export function Icon({ name, size = 20, className = "", style }: { name: string; size?: number; className?: string; style?: CSSProperties }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className} style={style}>{paths[name] ?? paths.sparkles}</svg>;
 }
 
 export function Brand({ small = false }: { small?: boolean }) {
@@ -73,7 +91,7 @@ export function Panel({ children, className = "" }: { children: ReactNode; class
 }
 
 export function PageHeading({ eyebrow, title, description, children }: { eyebrow?: string; title: string; description: string; children?: ReactNode }) {
-  return <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div>{eyebrow && <p className="section-kicker mb-2.5">{eyebrow}</p>}<h1 className="text-[29px] leading-[1.2] font-semibold tracking-[-1.2px] sm:text-[33px]">{title}</h1><p className="mt-2.5 max-w-xl text-[13px] leading-relaxed text-muted">{description}</p></div>{children && <div className="flex shrink-0 items-center gap-2">{children}</div>}</div>;
+  return <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div>{eyebrow && <p className="section-kicker mb-2.5">{eyebrow}</p>}<h1 className="text-[29px] leading-[1.2] font-semibold tracking-[-1.2px] sm:text-[33px]">{title}</h1><p className="mt-2.5 max-w-xl text-[13px] leading-relaxed text-muted">{description}</p></div>{children && <div className="flex flex-wrap items-center gap-2">{children}</div>}</div>;
 }
 
 export function PlatformBadge({ platform, compact = false }: { platform: "TikTok" | "Instagram"; compact?: boolean }) {

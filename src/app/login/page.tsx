@@ -1,12 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
 import { AuthCard, Icon } from "@/components/ui";
 import { useAuth } from "@/components/auth-context";
 
 export default function LoginPage() {
+  return <Suspense fallback={null}><LoginForm/></Suspense>;
+}
+
+/** Возвращает на страницу, с которой отправили на вход (только внутренние адреса). */
+function safeNext(value: string | null) {
+  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/dashboard/";
+}
+
+function LoginForm() {
+  const next = safeNext(useSearchParams().get("next"));
   const router = useRouter();
   const { login, ready } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -20,7 +30,7 @@ export default function LoginPage() {
     if (password.length < 8) { setError("Пароль должен содержать не менее 8 символов."); return; }
     if (busy || !ready) return;
     setBusy(true);
-    try { await login(email, password); router.push("/dashboard"); }
+    try { await login(email, password); router.replace(next); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Не удалось войти."); }
     finally { setBusy(false); }
   }
@@ -31,7 +41,7 @@ export default function LoginPage() {
       <div><label htmlFor="login-password" className="field-label">Пароль</label><input id="login-password" type="password" autoComplete="current-password" className="input" placeholder="Не менее 8 символов" value={password} onChange={(event) => { setPassword(event.target.value); setError(""); }} required/></div>
       {error && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-xs leading-relaxed text-danger">{error}</p>}
       <button type="submit" disabled={busy || !ready} className="btn btn-primary w-full"><Icon name="lock" size={16}/>{busy ? "Входим…" : "Войти"}</button>
-      <Link href="/dashboard" className="btn btn-secondary w-full">Посмотреть демо без входа<Icon name="arrow-right" size={16}/></Link>
+      <p className="text-center text-xs"><Link href="/reset-password/" className="text-muted hover:text-accent">Забыли пароль?</Link></p>
     </form>
   </AuthCard>;
 }

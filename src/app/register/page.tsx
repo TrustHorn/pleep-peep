@@ -27,7 +27,7 @@ export default function RegisterPage() {
     try {
       const { needsConfirmation } = await register(form.name, form.email, form.password);
       if (needsConfirmation) setConfirmEmail(form.email.trim());
-      else router.push("/projects");
+      else router.push("/dashboard/");
     }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Не удалось создать аккаунт."); }
     finally { setBusy(false); }
@@ -43,7 +43,7 @@ export default function RegisterPage() {
       <div><label htmlFor="reg-email" className="field-label">Почта</label><input id="reg-email" type="email" autoComplete="email" className="input" placeholder="name@company.com" value={form.email} onChange={(event) => update({ email: event.target.value })} required/></div>
       <div><label htmlFor="reg-password" className="field-label">Пароль</label><input id="reg-password" type="password" autoComplete="new-password" className="input" value={form.password} onChange={(event) => update({ password: event.target.value })} required/></div>
       <div><label htmlFor="reg-repeat" className="field-label">Повторите пароль</label><input id="reg-repeat" type="password" autoComplete="new-password" className="input" value={form.repeat} onChange={(event) => update({ repeat: event.target.value })} required/></div>
-      <label className="flex items-start gap-2.5 text-xs leading-5 text-muted"><input type="checkbox" className="mt-1" checked={form.agree} onChange={(event) => update({ agree: event.target.checked })}/>Понимаю, что это учебный прототип с демонстрационными данными. Не указываю в нём чувствительную информацию.</label>
+      <label className="flex items-start gap-2.5 text-xs leading-5 text-muted"><input type="checkbox" className="mt-1" checked={form.agree} onChange={(event) => update({ agree: event.target.checked })}/>Принимаю <Link href="/terms/" className="font-semibold text-accent hover:underline">условия использования и политику конфиденциальности</Link></label>
       {error && <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-xs leading-relaxed text-danger">{error}</p>}
       <button type="submit" disabled={busy || !ready} className="btn btn-primary w-full">{busy ? "Создаём…" : "Создать аккаунт"}<Icon name="arrow-right" size={16}/></button>
     </form>

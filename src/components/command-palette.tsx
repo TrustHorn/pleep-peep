@@ -36,7 +36,10 @@ export function CommandPalette({
     { id: "cal", label: "Календарь контента и согласование", category: "Разделы", icon: "calendar", href: "/calendar", badge: "New" },
     { id: "comp", label: "Сравнение двух аккаунтов", category: "Разделы", icon: "columns", href: "/compare", badge: "New" },
     { id: "insp", label: "Доска вдохновения и референсы", category: "Разделы", icon: "lightbulb", href: "/inspiration", badge: "New" },
-    { id: "competitors", label: "Конкуренты", category: "Разделы", icon: "users", href: "/competitors" },
+    { id: "competitors", label: "Аккаунты и конкуренты", category: "Разделы", icon: "users", href: "/competitors" },
+    { id: "posts", label: "Публикации и загрузка CSV", category: "Разделы", icon: "list", href: "/posts" },
+    { id: "projects", label: "Проекты", category: "Разделы", icon: "folder", href: "/projects" },
+    { id: "chat", label: "Созвоны и чат команды", category: "Разделы", icon: "message", href: "/chat" },
     { id: "analytics", label: "Аналитика публикаций", category: "Разделы", icon: "chart", href: "/analytics" },
     { id: "comments", label: "Анализ комментариев", category: "Разделы", icon: "message", href: "/comments" },
     { id: "hashtags", label: "Хештеги", category: "Разделы", icon: "hash", href: "/hashtags" },
@@ -91,7 +94,7 @@ export function CommandPalette({
     label: `${acc.name} (@${acc.handle}) — ${acc.platform}`,
     category: "Конкуренты",
     icon: acc.platform === "TikTok" ? "tiktok" : "instagram",
-    href: `/compare?a=${acc.id}`,
+    href: "/competitors",
   }));
 
   const allItems = [...staticItems.filter((item) => item.id !== "admin" || user?.role === "admin"), ...competitorItems];

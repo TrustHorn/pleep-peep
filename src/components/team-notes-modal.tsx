@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { Icon, Modal } from "./ui";
-import { useUserState, useAuth } from "./auth-context";
+import { useAuth } from "./auth-context";
 import { initialTeamNotes, type TeamNote } from "@/lib/team-notes";
-import { initialActivities, type ActivityEntry } from "@/lib/activity-log";
+import { useActivityLog, useWorkspaceAccess, useWorkspaceState } from "@/components/workspace-context";
 
 export function TeamNotesModal({
   open,
@@ -20,8 +20,9 @@ export function TeamNotesModal({
   toast?: (msg: string) => void;
 }) {
   const { user } = useAuth();
-  const [notes, setNotes] = useUserState<TeamNote[]>("team-notes", initialTeamNotes);
-  const [, setActivities] = useUserState<ActivityEntry[]>("activity-log", initialActivities);
+  const [notes, setNotes] = useWorkspaceState<TeamNote[]>("team-notes", initialTeamNotes);
+  const { log } = useActivityLog(false);
+  const { roleLabel, canWrite } = useWorkspaceAccess();
   const [text, setText] = useState("");
 
   const itemNotes = notes.filter((n) => n.targetId === targetId);
@@ -29,7 +30,7 @@ export function TeamNotesModal({
   function handleAdd() {
     if (!text.trim()) return;
     const authorName = user?.name || "Айдана Серикова";
-    const authorRole = "Владелец";
+    const authorRole = roleLabel;
     const now = new Date();
     const dateStr = now.toISOString().slice(0, 10);
     const timeStr = now.toTimeString().slice(0, 5);
@@ -46,19 +47,12 @@ export function TeamNotesModal({
 
     setNotes((prev) => [newNote, ...prev]);
 
-    // Запись в журнал действий
-    const newAct: ActivityEntry = {
-      id: `act-${Date.now()}`,
-      date: dateStr,
-      time: timeStr,
-      author: authorName,
-      authorRole,
+    void log({
       action: "note_added",
       title: `Заметка к «${targetTitle}»`,
       details: text.trim().slice(0, 80) + (text.length > 80 ? "…" : ""),
       targetLink: "/dashboard",
-    };
-    setActivities((prev) => [newAct, ...prev]);
+    });
 
     setText("");
     toast?.("Заметка сохранена в обсуждение команды");
@@ -80,7 +74,8 @@ export function TeamNotesModal({
         <div className="flex gap-2">
           <input
             className="input flex-1"
-            placeholder="Напишите комментарий для команды…"
+            placeholder={canWrite("team-notes") ? "Напишите комментарий для команды…" : "Наблюдатель может только читать заметки"}
+            disabled={!canWrite("team-notes")}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -90,7 +85,7 @@ export function TeamNotesModal({
               }
             }}
           />
-          <button onClick={handleAdd} disabled={!text.trim()} className="btn btn-primary shrink-0">
+          <button onClick={handleAdd} disabled={!text.trim() || !canWrite("team-notes")} className="btn btn-primary shrink-0">
             <Icon name="send" size={16} />
             Отправить
           </button>
@@ -114,13 +109,13 @@ export function TeamNotesModal({
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-muted">{note.createdAt}</span>
-                    <button
+                    {canWrite("team-notes") && (note.author === user?.name || roleLabel === "Владелец") && <button
                       onClick={() => handleDelete(note.id)}
                       className="text-muted hover:text-accent"
                       title="Удалить заметку"
                     >
                       <Icon name="trash" size={13} />
-                    </button>
+                    </button>}
                   </div>
                 </div>
                 <p className="whitespace-pre-line leading-relaxed text-ink">{note.text}</p>
