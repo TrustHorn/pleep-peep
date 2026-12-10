@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import { useAuth, useUserState } from "@/components/auth-context";
-import { writeBrowserValue } from "@/lib/browser-storage";
+import { useWorkspaceState } from "@/components/workspace-context";
 
 export type Brief = {
   topic: string;
@@ -53,21 +51,11 @@ function validDrafts(value: unknown): Draft[] {
   });
 }
 
-export function useStudioDrafts() {
-  const { user, ready } = useAuth();
-  const [storedDrafts, setDrafts] = useUserState<Draft[]>("studio-drafts", []);
+const EMPTY_DRAFTS: Draft[] = [];
 
-  useEffect(() => {
-    if (!ready || user) return;
-    try {
-      // Legacy drafts belong to the shared demo workspace, never to a newly created account.
-      if (localStorage.getItem("pleep-peep:v1:user:demo:studio-drafts") !== null) return;
-      const legacy = localStorage.getItem("pleep-peep:studio-drafts:v1");
-      if (legacy) writeBrowserValue("user:demo:studio-drafts", validDrafts(JSON.parse(legacy)));
-    } catch {
-      // A malformed legacy entry must not prevent opening either studio.
-    }
-  }, [ready, user]);
+export function useStudioDrafts() {
+  const [storedDrafts, setDrafts] = useWorkspaceState<Draft[]>("studio-drafts", EMPTY_DRAFTS);
+
 
   return [validDrafts(storedDrafts), setDrafts] as const;
 }

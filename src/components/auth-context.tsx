@@ -30,6 +30,11 @@ function validateProfile({ name, email }: Profile) {
   if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new Error("Введите корректный адрес почты.");
 }
 
+/** Адрес страницы сайта с учётом подпапки GitHub Pages — для ссылок в письмах. */
+export function siteUrl(path: string) {
+  return `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${path}`;
+}
+
 function requireConfigured() {
   if (!supabaseConfigured) throw new Error("Supabase не настроен: задайте NEXT_PUBLIC_SUPABASE_URL и NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY в .env.local.");
 }
@@ -61,6 +66,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, [userId]);
 
+  // «Был(а) в сети»: отметка при входе и раз в минуту, пока вкладка открыта.
+  useEffect(() => {
+    if (!userId || !supabaseConfigured) return;
+    const touch = () => { if (document.visibilityState === "visible") void supabase.rpc("profile_touch").then(() => undefined, () => undefined); };
+    touch();
+    const timer = setInterval(touch, 60_000);
+    document.addEventListener("visibilitychange", touch);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", touch); };
+  }, [userId]);
+
   const authUser = session?.user;
   const user: LocalUser | null = useMemo(() => {
     if (!authUser) return null;
@@ -84,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.auth.signUp({
       email: normalizeEmail(email),
       password,
-      options: { data: { display_name: name.trim() } },
+      options: { data: { display_name: name.trim() }, emailRedirectTo: siteUrl("/login/") },
     });
     if (error) throw new Error(authErrorMessage(error));
     // Для уже зарегистрированной почты Supabase не выдаёт ошибку, но возвращает пустой список identities.
@@ -148,68 +163,98 @@ export function useAuth() {
   return value;
 }
 
-export function useUserState<T>(key: string, initial: T) {
-  const { user } = useAuth();
-  const localKey = `user:${user?.id ?? "demo"}:${key}`;
+/** Куда синхронизировать значение: личные данные (user_data) или общие данные пространства (workspace_data). */
+export type SyncTarget = { table: "user_data"; column: "user_id"; id: string } | { table: "workspace_data"; column: "workspace_id"; id: string };
+
+/**
+ * Состояние, которое хранится в браузере и, если указана цель, синхронизируется с Supabase.
+ * seed — значение, которое загружается в базу, если записи там ещё нет (null — не загружать).
+ */
+export function useSyncedState<T>(target: SyncTarget | null, localKey: string, key: string, initial: T, options: { canWrite?: boolean; seed?: () => T | null } = {}) {
   const [value, setValue] = useBrowserState<T>(localKey, initial);
-  const ownerId = user?.id;
+  const canWrite = options.canWrite ?? true;
+  const table = target?.table;
+  const column = target?.column;
+  const targetId = target?.id;
   const initialRef = useRef(initial);
+  const seedRef = useRef(options.seed);
+  useEffect(() => { initialRef.current = initial; seedRef.current = options.seed; });
   // Перечитываем данные, когда пользователь возвращается на вкладку: так правки
-  // с другого устройства не затираются устаревшей локальной копией.
+  // с другого устройства или от коллег не затираются устаревшей локальной копией.
   const [revision, setRevision] = useState(0);
   useEffect(() => {
-    if (!ownerId || !supabaseConfigured) return;
+    if (!targetId || !supabaseConfigured) return;
     const onVisible = () => { if (document.visibilityState === "visible") setRevision((current) => current + 1); };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [ownerId]);
-
-  useEffect(() => { initialRef.current = initial; }, [key, initial]);
+  }, [targetId]);
 
   useEffect(() => {
-    if (!ownerId || !supabaseConfigured) return;
+    if (!table || !column || !targetId || !supabaseConfigured) return;
     let active = true;
-    const syncKey = `${ownerId}:${key}`;
-    supabase.from("user_data").select("value").eq("user_id", ownerId).eq("key", key).maybeSingle()
+    const syncKey = `${table}:${targetId}:${key}`;
+    const row = (next: unknown) => ({ [column]: targetId, key, value: next, updated_at: new Date().toISOString() });
+    supabase.from(table).select("value").eq(column, targetId).eq("key", key).maybeSingle()
       .then(async ({ data, error }) => {
         if (error) throw error;
         if (!active) return;
-        if (pendingValues.has(syncKey)) {
-          const pending = pendingValues.get(syncKey);
-          const { error: saveError } = await supabase.from("user_data").upsert({ user_id: ownerId, key, value: pending, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" });
+        if (pendingValues.has(syncKey) && canWrite) {
+          const { error: saveError } = await supabase.from(table).upsert(row(pendingValues.get(syncKey)), { onConflict: `${column},key` });
           if (saveError) throw saveError;
         } else if (data) {
           writeBrowserValue(localKey, data.value as T);
-        } else {
-          const legacyValue = readBrowserValue(localKey, initialRef.current);
-          const { error: saveError } = await supabase.from("user_data").upsert({ user_id: ownerId, key, value: legacyValue }, { onConflict: "user_id,key" });
+        } else if (canWrite) {
+          const seeded = seedRef.current?.() ?? null;
+          const firstValue = seeded ?? readBrowserValue(localKey, initialRef.current);
+          const { error: saveError } = await supabase.from(table).upsert(row(firstValue), { onConflict: `${column},key` });
           if (saveError) throw saveError;
+          if (seeded !== null) writeBrowserValue(localKey, seeded);
+        } else {
+          writeBrowserValue(localKey, initialRef.current);
         }
         if (active) { pendingValues.delete(syncKey); hydratedKeys.add(syncKey); setStorageError(""); }
       })
-      .then(undefined, () => { if (active) setStorageError("Не удалось синхронизировать данные с Supabase. Проверьте подключение и примените миграцию supabase/migrations/202612040001_user_profiles_and_data.sql. Изменения пока сохранены локально."); });
+      .then(undefined, () => {
+        if (!active) return;
+        setStorageError(table === "user_data"
+          ? "Не удалось синхронизировать данные с Supabase. Проверьте подключение и примените миграцию supabase/migrations/202612040001_user_profiles_and_data.sql. Изменения пока сохранены локально."
+          : "Не удалось синхронизировать данные команды. Проверьте подключение. Изменения пока сохранены только в этом браузере.");
+      });
     return () => { active = false; };
-  }, [ownerId, key, localKey, revision]);
+  }, [table, column, targetId, key, localKey, revision, canWrite]);
 
   const setSyncedValue = useCallback<Dispatch<SetStateAction<T>>>((update) => {
     const current = readBrowserValue(localKey, initial);
     const next = typeof update === "function" ? (update as (value: T) => T)(current) : update;
-    setValue(next);
-    if (!ownerId || !supabaseConfigured) return;
-    const syncKey = `${ownerId}:${key}`;
-    if (!hydratedKeys.has(syncKey)) {
-      pendingValues.set(syncKey, next);
+    if (!canWrite) {
+      setStorageError("Недостаточно прав, чтобы менять этот раздел. Изменение не сохранено.");
       return;
     }
+    setValue(next);
+    if (!table || !column || !targetId || !supabaseConfigured) return;
+    const syncKey = `${table}:${targetId}:${key}`;
     pendingValues.set(syncKey, next);
-    void supabase.from("user_data").upsert({ user_id: ownerId, key, value: next, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" })
+    if (!hydratedKeys.has(syncKey)) return;
+    void supabase.from(table).upsert({ [column]: targetId, key, value: next, updated_at: new Date().toISOString() }, { onConflict: `${column},key` })
       .then(({ error }) => {
         if (!error && pendingValues.get(syncKey) === next) pendingValues.delete(syncKey);
-        setStorageError(error ? "Не удалось сохранить данные в Supabase. Проверьте подключение и настройки доступа." : "");
+        if (error) {
+          pendingValues.delete(syncKey);
+          // Сервер отказал (например, роль понизили): возвращаем значение из базы.
+          setRevision((revision) => revision + 1);
+        }
+        setStorageError(error ? (error.code === "42501" ? "Недостаточно прав для этого изменения. Показаны данные из базы." : "Не удалось сохранить данные в Supabase. Проверьте подключение и настройки доступа.") : "");
       });
-  }, [initial, key, localKey, ownerId, setValue]);
+  }, [initial, key, localKey, table, column, targetId, canWrite, setValue]);
 
   return [value, setSyncedValue] as [T, Dispatch<SetStateAction<T>>];
+}
+
+/** Личные данные пользователя: тема, музыка, черновики форм. */
+export function useUserState<T>(key: string, initial: T) {
+  const { user } = useAuth();
+  const target: SyncTarget | null = useMemo(() => user ? { table: "user_data", column: "user_id", id: user.id } : null, [user]);
+  return useSyncedState<T>(target, `user:${user?.id ?? "demo"}:${key}`, key, initial);
 }
 
 export function StorageNotice() {

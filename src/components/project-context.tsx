@@ -1,15 +1,17 @@
 "use client";
 
-import { createContext, useContext, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { useUserState } from "./auth-context";
-import { demoProjects, type Project } from "@/lib/demo-data";
+import { createContext, useContext, useMemo, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useWorkspaceState } from "./workspace-context";
+import { cleanProjects, type Project } from "@/lib/data";
 
 type ProjectsState = [Project[], Dispatch<SetStateAction<Project[]>>];
 const ProjectContext = createContext<ProjectsState | null>(null);
+const EMPTY: Project[] = [];
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
-  const state = useUserState<Project[]>("projects", demoProjects);
-  return <ProjectContext.Provider value={state}>{children}</ProjectContext.Provider>;
+  const [raw, setProjects] = useWorkspaceState<Project[]>("projects", EMPTY);
+  const projects = useMemo(() => cleanProjects(raw), [raw]);
+  return <ProjectContext.Provider value={[projects, setProjects]}>{children}</ProjectContext.Provider>;
 }
 
 export function useProjects(): ProjectsState {
