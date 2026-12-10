@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Icon, PageHeading, Panel, PlatformBadge } from "@/components/ui";
 import { Modal } from "@/components/ui";
-import { useUserState, useAuth } from "@/components/auth-context";
+import { useAuth } from "@/components/auth-context";
 import { useWorkspace } from "@/components/app-shell";
 import {
   initialCalendarItems,
@@ -11,20 +11,20 @@ import {
   type CalendarItem,
   type ContentStatus,
 } from "@/lib/content-calendar";
-import { initialActivities, type ActivityEntry } from "@/lib/activity-log";
 import { TeamNotesModal } from "@/components/team-notes-modal";
-import { demoMembers, downloadText } from "@/lib/demo-data";
+import { downloadText } from "@/lib/data";
+import { roleLabels } from "@/lib/permissions";
 import { useStudioDrafts } from "@/lib/studio-drafts";
+import { useActivityLog, useContentReviews, useWorkspaceAccess, useWorkspaceMembers, useWorkspaceState } from "@/components/workspace-context";
 
 const daysOfWeek = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 const allStatuses: ContentStatus[] = ["Идея", "Сценарий", "Съёмка", "Согласовано", "Опубликовано"];
 
-const EMPTY_STATUSES: Record<string, string> = {};
 
 /** Единственный источник правды об утверждении — видеостудия: для записи с черновиком «Согласовано» вычисляется из его статуса. */
 function syncWithVideoStudio(item: CalendarItem, draftIds: Set<string>, statuses: Record<string, string>): CalendarItem {
   if (!item.draftId || !draftIds.has(item.draftId)) return item;
-  const approved = statuses[item.draftId] === "Утверждён";
+  const approved = statuses[item.draftId] === "Утверждён" || statuses[item.draftId] === "Архивирован";
   const reached = allStatuses.indexOf(item.status) >= allStatuses.indexOf("Согласовано");
   if (approved) return reached ? item : { ...item, status: "Согласовано" };
   return reached ? { ...item, status: "Съёмка" } : item;
@@ -33,15 +33,17 @@ function syncWithVideoStudio(item: CalendarItem, draftIds: Set<string>, statuses
 export default function CalendarPage() {
   const { user } = useAuth();
   const { toast } = useWorkspace();
-  const [storedItems, setItems] = useUserState<CalendarItem[]>("content-calendar", initialCalendarItems);
-  const [videoStatuses] = useUserState<Record<string, string>>("video-statuses", EMPTY_STATUSES);
+  const [storedItems, setItems] = useWorkspaceState<CalendarItem[]>("content-calendar", initialCalendarItems);
+  const { state: reviews } = useContentReviews();
+  const videoStatuses = useMemo<Record<string, string>>(() => Object.fromEntries(Object.values(reviews.items).map((item) => [item.itemId, item.status])), [reviews]);
   const [drafts] = useStudioDrafts();
   const items = useMemo(() => {
     const ids = new Set(drafts.map((draft) => draft.id));
     return storedItems.map((item) => syncWithVideoStudio(item, ids, videoStatuses));
   }, [storedItems, drafts, videoStatuses]);
-  const draftState = (item: CalendarItem) => !item.draftId || !drafts.some((draft) => draft.id === item.draftId) ? null : videoStatuses[item.draftId] === "Утверждён";
-  const [, setActivities] = useUserState<ActivityEntry[]>("activity-log", initialActivities);
+  const draftState = (item: CalendarItem) => !item.draftId || !drafts.some((draft) => draft.id === item.draftId) ? null : (videoStatuses[item.draftId] === "Утверждён" || videoStatuses[item.draftId] === "Архивирован");
+  const { log } = useActivityLog(false);
+  const access = useWorkspaceAccess();
 
   const [currentYear, setCurrentYear] = useState(2026);
   const [currentMonth, setCurrentMonth] = useState(10); // Ноябрь (0-indexed: 10 = ноябрь)
@@ -59,7 +61,8 @@ export default function CalendarPage() {
   const [formTime, setFormTime] = useState("12:00");
   const [formPlatform, setFormPlatform] = useState<"TikTok" | "Instagram">("Instagram");
   const [formStatus, setFormStatus] = useState<ContentStatus>("Идея");
-  const [formAssignee, setFormAssignee] = useState(demoMembers[0].name);
+  const members = useWorkspaceMembers();
+  const [formAssignee, setFormAssignee] = useState("");
   const [formDescription, setFormDescription] = useState("");
   const [formTags, setFormTags] = useState("#slowcoffee, #новинка");
 
@@ -135,22 +138,12 @@ export default function CalendarPage() {
 
     setItems((prev) => [newItem, ...prev]);
 
-    // Логируем
-    const now = new Date();
-    setActivities((prev) => [
-      {
-        id: `act-${Date.now()}`,
-        date: now.toISOString().slice(0, 10),
-        time: now.toTimeString().slice(0, 5),
-        author: user?.name || "Айдана Серикова",
-        authorRole: "Владелец",
-        action: "calendar_scheduled",
-        title: `Запланирован ролик «${newItem.title}»`,
-        details: `Дата: ${newItem.date}, платформа: ${newItem.platform}, статус: ${newItem.status}`,
-        targetLink: "/calendar",
-      },
-      ...prev,
-    ]);
+    void log({
+      action: "calendar_scheduled",
+      title: `Запланирован ролик «${newItem.title}»`,
+      details: `Дата: ${newItem.date}, платформа: ${newItem.platform}, статус: ${newItem.status}`,
+      targetLink: "/calendar",
+    });
 
     setCreateOpen(false);
     setFormTitle("");
@@ -171,8 +164,15 @@ export default function CalendarPage() {
       return;
     }
     const isApproving = newStatus === "Согласовано";
-    const authorName = user?.name || "Айдана Серикова";
-    const authorRole = "Владелец";
+    if ((isApproving || newStatus === "Опубликовано") && !access.can("approveContent")) {
+      toast("Согласовать и опубликовать ролик может только владелец проекта");
+      return;
+    }
+    if (!access.canWrite("content-calendar")) {
+      toast("Ваша роль позволяет только просматривать календарь");
+      return;
+    }
+    const authorName = user?.name || "Гость";
 
     setItems((prev) => prev.map((it) => {
       if (it.id === item.id) {
@@ -190,22 +190,12 @@ export default function CalendarPage() {
       setSelectedItem((prev) => (prev ? { ...prev, status: newStatus } : null));
     }
 
-    // Запись в журнал действий
-    const now = new Date();
-    setActivities((prev) => [
-      {
-        id: `act-${Date.now()}`,
-        date: now.toISOString().slice(0, 10),
-        time: now.toTimeString().slice(0, 5),
-        author: authorName,
-        authorRole,
-        action: isApproving ? "calendar_approved" : "calendar_scheduled",
-        title: `${isApproving ? "Утверждён" : "Обновлён статус"} ролика «${item.title}»`,
-        details: `Новый статус: «${newStatus}»`,
-        targetLink: "/calendar",
-      },
-      ...prev,
-    ]);
+    void log({
+      action: isApproving ? "calendar_approved" : "calendar_scheduled",
+      title: `${isApproving ? "Утверждён" : "Обновлён статус"} ролика «${item.title}»`,
+      details: `Новый статус: «${newStatus}»`,
+      targetLink: "/calendar",
+    });
 
     toast(`Статус изменён на «${newStatus}»`);
   }
@@ -603,9 +593,10 @@ export default function CalendarPage() {
               value={formAssignee}
               onChange={(e) => setFormAssignee(e.target.value)}
             >
-              {demoMembers.map((m) => (
-                <option key={m.id} value={m.name}>
-                  {m.name} ({m.role})
+              <option value="">Не назначен</option>
+              {members.map((m) => (
+                <option key={m.userId} value={m.name}>
+                  {m.name} ({roleLabels[m.role]})
                 </option>
               ))}
             </select>

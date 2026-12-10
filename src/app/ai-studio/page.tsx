@@ -1,97 +1,54 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useWorkspace } from "@/components/app-shell";
 import { useUserState } from "@/components/auth-context";
 import type { InspirationReference } from "@/lib/inspiration-data";
 import { EmptyState, Icon, Modal, PageHeading, Panel, PlatformBadge } from "@/components/ui";
 import { useStudioDrafts, type Brief, type Draft, type Idea } from "@/lib/studio-drafts";
+import { useActivityLog, useWorkspaceAccess } from "@/components/workspace-context";
+import { deniedReason } from "@/lib/permissions";
+import { useSearchParams } from "next/navigation";
+import { useComments, useCompetitorAccounts, usePosts } from "@/components/competitor-context";
+import { useWorkspaceState } from "@/components/workspace-context";
+import { commentSummary, engagementRate, topicStats } from "@/lib/analytics";
+import { generateIdeas } from "@/lib/ai";
+import { DEFAULT_SETTINGS, type WorkspaceSettings } from "@/lib/workspace-settings";
 
 const initialBrief: Brief = {
-  topic: "Кофе, ради которого хочется замедлиться",
-  audience: "Горожане 20–35 лет, которые ценят маленькие ритуалы",
+  topic: "",
+  audience: "",
   platform: "Instagram",
   duration: "30",
   tone: "Тёплый и живой",
-  hashtags: "#slowcoffee #кофейня #утреннийритуал",
+  hashtags: "",
 };
 
-const presets = ["Утро с любимым кофе", "За стойкой бариста", "Кофейные мифы"];
 
-function createIdeas(brief: Brief): Idea[] {
-  const duration = Number(brief.duration);
-  const first = Math.max(2, Math.round(duration * 0.12));
-  const middle = Math.round(duration * 0.43);
-  const last = Math.round(duration * 0.83);
-  const times = [`0–${first} сек`, `${first}–${middle} сек`, `${middle}–${last} сек`, `${last}–${duration} сек`];
-  const topic = brief.topic.trim();
-  const hashtags = brief.hashtags.trim() || "#slowcoffee #кофе #маленькиеритуалы";
-  const toneLine = brief.tone === "Экспертный и простой"
-    ? "Объясняем спокойно, короткими предложениями и без сложных терминов."
-    : brief.tone === "Лёгкий и ироничный"
-      ? "Добавляем дружелюбную иронию и узнаваемую бытовую ситуацию."
-      : "Говорим тепло и естественно, как с хорошим знакомым.";
-
-  return [
-    {
-      title: topic,
-      format: "Атмосферная история",
-      angle: "Маленький ритуал вместо обычной рекламы. Детали, в которых зритель узнает себя.",
-      hook: `А если лучшее в вашем утре — это всего одна пауза? ${topic}.`,
-      scenes: [
-        { time: times[0], title: "Остановить скролл", visual: "Крупный план: первые капли эспрессо и мягкий утренний свет. Титр повторяет главный вопрос.", voice: "Весь город спешит. А мы предлагаем сделать маленькую паузу." },
-        { time: times[1], title: "Показать ощущение", visual: "Три коротких кадра: рука на тёплой чашке, текстура молока, место у окна. Съёмка на уровне глаз.", voice: `Сегодня наша история — «${topic}». Не идеальное утро, а один приятный момент внутри него.` },
-        { time: times[2], title: "Добавить живую деталь", visual: "Бариста ставит чашку перед гостем. Короткая улыбка, естественные звуки кофейни и один непрерывный кадр.", voice: `Для тех, кто узнает себя в этом ритуале: ${brief.audience.toLowerCase()}. ${toneLine}` },
-        { time: times[3], title: "Пригласить к диалогу", visual: "Чашка на столе, свободное место рядом. На экране появляется короткий вопрос без перегруженных титров.", voice: "А что помогает вам замедлиться? Расскажите про свой маленький ритуал." },
-      ],
-      cta: "Сохраните на утро и расскажите в комментариях о своём кофейном ритуале.",
-      description: `${topic}. Иногда для хорошего дня достаточно тёплой чашки и нескольких минут для себя. А какой ваш любимый ритуал?`,
-      hashtags,
-    },
-    {
-      title: `Один секрет: ${topic.charAt(0).toLowerCase()}${topic.slice(1)}`,
-      format: "Совет от бариста",
-      angle: "Один понятный приём, который зритель захочет сохранить и попробовать самостоятельно.",
-      hook: "Одна маленькая деталь меняет вкус вашей привычной чашки. Показываем на практике.",
-      scenes: [
-        { time: times[0], title: "Поставить вопрос", visual: "Две одинаковые чашки рядом. Бариста обращается прямо к камере. Титр: «В чём разница?».", voice: "На первый взгляд — одинаковый кофе. Но есть один нюанс." },
-        { time: times[1], title: "Показать приём", visual: "Крупные планы приготовления. Оставить в кадре руки и один предмет, на который нужно обратить внимание.", voice: `Разбираем тему «${topic}» на одном простом примере. ${toneLine}` },
-        { time: times[2], title: "Сравнить результат", visual: "Показать результат рядом с исходным вариантом. Короткий титр с одним выводом, без неподтверждённых цифр.", voice: "Попробуйте изменить только один шаг и сравните ощущения. Выберите тот вариант, который нравится именно вам." },
-        { time: times[3], title: "Предложить продолжение", visual: "Бариста у стойки. Финальный титр: «Что разобрать следующим?».", voice: "Сохраните этот приём. И напишите, какой вопрос о кофе разобрать в следующий раз." },
-      ],
-      cta: "Сохраните совет и задайте свой вопрос бариста.",
-      description: `Сегодня за стойкой SLOW Coffee разбираем: ${topic.toLowerCase()}. Один приём, немного внимания к деталям — и новый повод поэкспериментировать.`,
-      hashtags,
-    },
-    {
-      title: "Ваша пауза. Наши маленькие детали.",
-      format: "Один день за кадром",
-      angle: "Знакомство с людьми и процессом. Покажите, что стоит за готовой чашкой.",
-      hook: "Вы видите чашку кофе. А мы — десяток маленьких деталей, из которых она складывается.",
-      scenes: [
-        { time: times[0], title: "Начать с результата", visual: "Готовый напиток на столе. Быстрый переход к пустой кофейне до открытия.", voice: `«${topic}» начинается ещё до того, как вы открыли дверь.` },
-        { time: times[1], title: "Открыть закулисье", visual: "Бариста настраивает помол, протирает стойку и записывает короткую заметку. Естественный темп и дневной свет.", voice: "Подготовить стойку. Попробовать первую чашку. Найти тот самый вкус." },
-        { time: times[2], title: "Показать людей", visual: "Небольшой разговор команды, руки в работе, первые гости. Использовать только свои кадры и согласованные съёмки.", voice: `Мы делаем это для людей, которым близка наша история. ${toneLine}` },
-        { time: times[3], title: "Оставить приглашение", visual: "Открытая дверь кофейни и рукописная табличка SLOW Coffee. Кадр замирает на несколько секунд.", voice: "Всё готово. Осталось найти минуту для вашей паузы." },
-      ],
-      cta: "Поделитесь роликом с тем, с кем хочется выпить кофе.",
-      description: `За каждой чашкой — люди и маленькие решения. Сегодня показываем историю «${topic}» изнутри. Загляните к нам за своей паузой.`,
-      hashtags,
-    },
-  ];
-}
-
-const initialIdeas = createIdeas(initialBrief);
+const initialIdeas: (Idea & { basedOn?: string })[] = [];
 
 function scriptText(idea: Idea, brief: Brief) {
   return `${idea.title}\n${idea.format} · ${brief.platform} · ${brief.duration} секунд\nАудитория: ${brief.audience}\nТон: ${brief.tone}\n\nВСТУПЛЕНИЕ\n${idea.hook}\n\nСЦЕНАРИЙ\n${idea.scenes.map((scene, index) => `${index + 1}. ${scene.title} (${scene.time})\nВ кадре: ${scene.visual}\nОзвучивание: ${scene.voice}`).join("\n\n")}\n\nПРИЗЫВ К ДЕЙСТВИЮ\n${idea.cta}\n\nОПИСАНИЕ ПУБЛИКАЦИИ\n${idea.description}\n\n${idea.hashtags}\n\nПодготовлено в демо-студии pleep-peep. Сценарий можно адаптировать перед съёмкой.`;
 }
 
 export default function AiStudioPage() {
+  return <Suspense fallback={null}><AiStudio/></Suspense>;
+}
+
+function AiStudio() {
   const { toast } = useWorkspace();
+  const access = useWorkspaceAccess();
+  const { log } = useActivityLog(false);
   const [brief, setBrief] = useUserState<Brief>("studio-brief", initialBrief);
   const [resultBrief, setResultBrief] = useUserState<Brief>("studio-result-brief", initialBrief);
-  const [ideas, setIdeas] = useUserState<Idea[]>("studio-ideas", initialIdeas);
+  const [ideas, setIdeas] = useUserState<(Idea & { basedOn?: string })[]>("studio-ideas", initialIdeas);
+  const [aiError, setAiError] = useState("");
+  const [accounts] = useCompetitorAccounts();
+  const [posts] = usePosts();
+  const [comments] = useComments();
+  const [settings] = useWorkspaceState<WorkspaceSettings>("workspace-settings", DEFAULT_SETTINGS);
+  const searchParams = useSearchParams();
+  const presets = topicStats(posts).slice(0, 3).map((item) => item.topic);
   const [selected, setSelected] = useUserState("studio-selected", 0);
   const [tab, setTab] = useState<"ideas" | "script">("ideas");
   const [generating, setGenerating] = useState(false);
@@ -101,8 +58,7 @@ export default function AiStudioPage() {
   const [saved, setSaved] = useUserState("studio-saved", false);
   const [inspirationReference, setInspirationReference] = useUserState<InspirationReference | null>("inspiration-reference", null);
   const [editing, setEditing] = useState(false);
-  const generationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const activeIdea = ideas[Math.min(selected, ideas.length - 1)] ?? initialIdeas[0];
+  const activeIdea = ideas[Math.min(selected, ideas.length - 1)];
 
   useEffect(() => {
     if (!inspirationReference) return;
@@ -111,33 +67,42 @@ export default function AiStudioPage() {
     toast(`Тема из Доски вдохновения загружена: «${inspirationReference.topic}»`);
   }, [inspirationReference, setBrief, setInspirationReference, toast]);
 
-  useEffect(() => () => {
-    if (generationTimer.current) clearTimeout(generationTimer.current);
-  }, []);
+  useEffect(() => {
+    const topic = searchParams.get("topic");
+    if (topic) setBrief((current) => ({ ...current, topic: topic.slice(0, 160) }));
+  }, [searchParams, setBrief]);
 
   function updateBrief<Key extends keyof Brief>(key: Key, value: Brief[Key]) {
     setBrief((current) => ({ ...current, [key]: value }));
   }
 
-  function generate(event: FormEvent<HTMLFormElement>) {
+  async function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (brief.topic.trim().length < 3 || brief.audience.trim().length < 3) {
       toast("Укажите тему и аудиторию — хотя бы по 3 символа.");
       return;
     }
     setGenerating(true);
+    setAiError("");
     const nextBrief = { ...brief, topic: brief.topic.trim(), audience: brief.audience.trim() };
-    generationTimer.current = setTimeout(() => {
-      setIdeas(createIdeas(nextBrief));
+    // Контекст для AI: лучшие публикации и вопросы аудитории из данных пространства.
+    const topPosts = [...posts].filter((post) => post.views !== null).sort((a, b) => (engagementRate(b, "views") ?? 0) - (engagementRate(a, "views") ?? 0)).slice(0, 8)
+      .map((post) => ({ title: post.title, account: accounts.find((account) => account.id === post.accountId)?.handle, er: engagementRate(post, "views"), views: post.views, topic: post.topic, duration: post.duration, tags: post.tags }));
+    const audience = commentSummary(comments);
+    try {
+      const { ideas: next, model } = await generateIdeas(access.current.id, { brief: nextBrief, niche: settings.niche, context: { topPosts, audienceCategories: audience.categories, questions: comments.filter((comment) => comment.analysis?.isQuestion).slice(0, 15).map((comment) => comment.text.slice(0, 200)) } });
+      setIdeas(next);
       setResultBrief(nextBrief);
       setSelected(0);
       setTab("ideas");
       setEditing(false);
       setSaved(false);
       setDraftId(null);
-      setGenerating(false);
-      toast("Три демо-идеи готовы. Выберите ту, которая вам ближе.");
-    }, 650);
+      void log({ action: "ai_generated", title: `AI предложил идеи: «${nextBrief.topic}»`, details: model, targetLink: "/ai-studio/" });
+      toast(`Готово: ${next.length} идеи. Выберите ту, которая ближе.`);
+    } catch (cause) {
+      setAiError(cause instanceof Error ? cause.message : "Не удалось получить идеи.");
+    } finally { setGenerating(false); }
   }
 
   function updateIdea(field: Exclude<keyof Idea, "scenes">, value: string) {
@@ -158,7 +123,8 @@ export default function AiStudioPage() {
       setDrafts((current) => [draft, ...current.filter((item) => item.id !== draft.id)]);
       setDraftId(draft.id);
       setSaved(true);
-      toast("Черновик сохранён в этом браузере.");
+      toast(access.mode === "shared" ? "Черновик сохранён в пространстве команды. Он появился в видеостудии." : "Черновик сохранён в этом браузере.");
+      void log({ action: "script_generated", title: `Сохранён сценарий «${ideas[selected]?.title ?? "без названия"}»`, details: `${resultBrief.platform}, ${resultBrief.duration} с`, targetLink: "/video-studio/" });
     } catch {
       toast("Сохранить не удалось: хранилище браузера недоступно. Скачайте сценарий.");
     }
@@ -169,10 +135,6 @@ export default function AiStudioPage() {
   }
 
   function loadDraft(draft: Draft) {
-    if (generationTimer.current) {
-      clearTimeout(generationTimer.current);
-      generationTimer.current = null;
-    }
     setGenerating(false);
     setBrief(draft.brief);
     setResultBrief(draft.brief);
@@ -214,7 +176,7 @@ export default function AiStudioPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "slow-coffee-scenario.txt";
+    link.download = "pleep-peep-scenario.txt";
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -274,8 +236,9 @@ export default function AiStudioPage() {
               <input id="studio-hashtags" className="input text-sm" value={brief.hashtags} maxLength={200} onChange={(event) => updateBrief("hashtags", event.target.value)} />
             </div>
             <div className="border-t border-border pt-5">
-              <button type="submit" disabled={generating} className="btn btn-primary w-full justify-center disabled:cursor-wait disabled:opacity-65"><Icon name="sparkles" size={17} />{generating ? "Подбираем примеры…" : "Создать демо-идеи"}<Icon name="arrow-right" size={17} /></button>
-              <p className="mt-3 text-center text-xs leading-relaxed text-muted">Демо-генерация · примеры адаптируются под ваш бриф</p>
+              <button type="submit" disabled={generating || !access.can("generateScripts")} title={deniedReason(access.role, "generateScripts")} className="btn btn-primary w-full justify-center disabled:cursor-wait disabled:opacity-65"><Icon name="sparkles" size={17} />{generating ? "Подбираем примеры…" : "Создать демо-идеи"}<Icon name="arrow-right" size={17} /></button>
+              <p className="mt-3 text-center text-xs leading-relaxed text-muted">Gemini учитывает лучшие публикации и вопросы аудитории из вашего пространства</p>
+              {aiError && <p role="alert" className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-xs text-danger">{aiError}</p>}
             </div>
           </form>
         </Panel>
@@ -293,17 +256,17 @@ export default function AiStudioPage() {
           <Panel className={`overflow-hidden transition-opacity ${generating ? "opacity-50" : "opacity-100"}`}>
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 sm:px-6">
               <div role="tablist" aria-label="Результат работы студии" className="flex gap-5">
-                {([{ id: "ideas", title: "Идеи", count: "03" }, { id: "script", title: "Сценарий", count: null }] as const).map((item) => <button type="button" role="tab" id={`studio-tab-${item.id}`} aria-controls={`studio-panel-${item.id}`} aria-selected={tab === item.id} key={item.id} className={`flex items-center gap-2 border-b-2 py-5 text-sm font-semibold transition-colors ${tab === item.id ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`} onClick={() => setTab(item.id)}>{item.title}{item.count && <span className="rounded bg-soft px-1.5 py-0.5 text-xs font-medium text-muted">{item.count}</span>}</button>)}
+                {([{ id: "ideas", title: "Идеи", count: ideas.length ? `0${ideas.length}` : null }, { id: "script", title: "Сценарий", count: null }] as const).map((item) => <button type="button" role="tab" id={`studio-tab-${item.id}`} aria-controls={`studio-panel-${item.id}`} aria-selected={tab === item.id} key={item.id} className={`flex items-center gap-2 border-b-2 py-5 text-sm font-semibold transition-colors ${tab === item.id ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`} onClick={() => setTab(item.id)}>{item.title}{item.count && <span className="rounded bg-soft px-1.5 py-0.5 text-xs font-medium text-muted">{item.count}</span>}</button>)}
               </div>
-              <span className="flex items-center gap-1.5 text-xs font-medium text-positive"><span className={`h-1.5 w-1.5 rounded-full bg-positive ${generating ? "animate-pulse" : ""}`} /><span role="status">{generating ? "Подбираем примеры" : "Демо-результат"}</span></span>
+              <span className="flex items-center gap-1.5 text-xs font-medium text-positive"><span className={`h-1.5 w-1.5 rounded-full bg-positive ${generating ? "animate-pulse" : ""}`} /><span role="status">{generating ? "Gemini думает…" : ideas.length ? "Идеи от AI" : "Ждём бриф"}</span></span>
             </div>
 
-            {tab === "ideas" ? <section role="tabpanel" id="studio-panel-ideas" aria-labelledby="studio-tab-ideas" className="p-5 sm:p-6">
+            {!ideas.length || !activeIdea ? <div className="p-6"><EmptyState title="Опишите, о чём ролик" description="Заполните бриф слева и нажмите кнопку — Gemini предложит три оригинальные идеи со сценариями, опираясь на ваши лучшие публикации и вопросы аудитории."/></div> : tab === "ideas" ? <section role="tabpanel" id="studio-panel-ideas" aria-labelledby="studio-tab-ideas" className="p-5 sm:p-6">
               <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-muted"><PlatformBadge platform={resultBrief.platform} /><span className="rounded-md bg-soft px-2 py-1">{resultBrief.duration} секунд</span><span className="rounded-md bg-soft px-2 py-1">{resultBrief.tone}</span></div>
               <div className="space-y-3">
                 {ideas.map((idea, index) => <button type="button" key={index} aria-pressed={selected === index} onClick={() => { setSelected(index); setSaved(false); }} className={`group relative flex w-full gap-4 rounded-2xl border p-4 text-left transition-all sm:p-5 ${selected === index ? "border-accent/65 bg-[#fff8f4]" : "border-border hover:border-ink/20 hover:bg-canvas"}`}>
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-semibold ${selected === index ? "bg-accent text-white" : "bg-soft text-muted"}`}>0{index + 1}</span>
-                  <span className="min-w-0 flex-1"><span className="mb-1 block text-xs font-medium uppercase tracking-[.1em] text-muted">{idea.format}</span><span className="block pr-4 text-[15px] font-semibold leading-snug tracking-tight">{idea.title}</span><span className="mt-2 block text-xs leading-relaxed text-muted">{idea.angle}</span><span className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-white px-2 py-1 text-xs text-ink/65"><Icon name="clock" size={11} />{resultBrief.duration} сек<span className="mx-1 text-border">/</span>4 сцены</span></span>
+                  <span className="min-w-0 flex-1"><span className="mb-1 block text-xs font-medium uppercase tracking-[.1em] text-muted">{idea.format}</span><span className="block pr-4 text-[15px] font-semibold leading-snug tracking-tight">{idea.title}</span><span className="mt-2 block text-xs leading-relaxed text-muted">{idea.angle}</span>{idea.basedOn && <span className="mt-1.5 block text-[11px] leading-relaxed text-muted/80">Основание: {idea.basedOn}</span>}<span className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-white px-2 py-1 text-xs text-ink/65"><Icon name="clock" size={11} />{resultBrief.duration} сек<span className="mx-1 text-border">/</span>4 сцены</span></span>
                   <span className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${selected === index ? "border-accent bg-accent text-white" : "border-border"}`}>{selected === index && <Icon name="check" size={12} />}</span>
                 </button>)}
               </div>
@@ -324,15 +287,15 @@ export default function AiStudioPage() {
               <div className="mt-5 border-t border-border pt-5"><label htmlFor="script-cta" className="field-label">Призыв к действию</label>{editing ? <textarea id="script-cta" className="input min-h-[75px]" value={activeIdea.cta} onChange={(event) => updateIdea("cta", event.target.value)} /> : <p className="text-xs leading-relaxed text-ink/80">{activeIdea.cta}</p>}</div>
               <div className="mt-4"><label htmlFor="script-description" className="field-label">Описание публикации</label>{editing ? <textarea id="script-description" className="input min-h-[95px]" value={activeIdea.description} onChange={(event) => updateIdea("description", event.target.value)} /> : <p className="text-xs leading-relaxed text-ink/80">{activeIdea.description}</p>}</div>
               <div className="mt-3">{editing ? <><label className="field-label" htmlFor="script-hashtags">Хештеги</label><input id="script-hashtags" className="input" value={activeIdea.hashtags} onChange={(event) => updateIdea("hashtags", event.target.value)} /></> : <p className="text-xs leading-relaxed text-accent">{activeIdea.hashtags}</p>}</div>
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5"><div className="flex gap-2"><button type="button" className="btn btn-secondary !px-3 text-xs" onClick={copyScript}><Icon name="copy" size={15} />Копировать</button><button type="button" className="btn btn-secondary !px-3 text-xs" onClick={downloadScript} aria-label="Скачать сценарий текстовым файлом"><Icon name="download" size={15} /><span className="hidden sm:inline">Скачать</span></button></div><button type="button" className="btn btn-primary text-xs" onClick={saveDraft}><Icon name={saved ? "check" : "bookmark"} size={16} />{saved ? "Сохранено" : "Сохранить черновик"}</button></div>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5"><div className="flex gap-2"><button type="button" className="btn btn-secondary !px-3 text-xs" onClick={copyScript}><Icon name="copy" size={15} />Копировать</button><button type="button" className="btn btn-secondary !px-3 text-xs" onClick={downloadScript} aria-label="Скачать сценарий текстовым файлом"><Icon name="download" size={15} /><span className="hidden sm:inline">Скачать</span></button></div><button type="button" className="btn btn-primary text-xs" onClick={saveDraft} disabled={!access.can("createDrafts")} title={deniedReason(access.role, "createDrafts")}><Icon name={saved ? "check" : "bookmark"} size={16} />{saved ? "Сохранено" : "Сохранить черновик"}</button></div>
             </section>}
           </Panel>
-          <p className="flex items-start gap-2 px-1 text-xs leading-relaxed text-muted"><Icon name="info" size={13} className="mt-0.5 shrink-0" />Это демонстрационные сценарии. Перед публикацией добавьте детали вашего бренда и проверьте факты.</p>
+          <p className="flex items-start gap-2 px-1 text-xs leading-relaxed text-muted"><Icon name="info" size={13} className="mt-0.5 shrink-0" />Идеи сгенерированы AI (Google Gemini) на основе брифа и данных пространства. Перед публикацией добавьте детали бренда и проверьте факты.</p>
         </div>
       </div>
 
-      <Modal open={draftsOpen} onClose={() => setDraftsOpen(false)} title="Ваши черновики" description="Сценарии, сохранённые в этом браузере.">
-        {drafts.length === 0 ? <EmptyState title="Здесь будут ваши истории" description="Откройте сценарий и сохраните первый черновик. Он появится в этом списке."><button type="button" className="btn btn-primary mt-4" onClick={() => { setDraftsOpen(false); setTab("script"); }}>К сценарию<Icon name="arrow-right" size={15} /></button></EmptyState> : <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">{drafts.map((draft) => <div key={draft.id} className="flex items-center gap-3 rounded-xl border border-border p-4"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#fff0e9] text-accent"><Icon name="bookmark" size={17} /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{draft.ideas[draft.selected].title}</p><p className="mt-1 text-xs text-muted">{draft.brief.platform} · {draft.brief.duration} сек · {new Date(draft.savedAt).toLocaleDateString("ru-RU", { day: "numeric", month: "short" })}</p></div><button type="button" className="btn btn-secondary !px-3 !py-2 text-xs" onClick={() => loadDraft(draft)}>Открыть</button><button type="button" className="btn btn-ghost !p-2 text-muted hover:!text-accent" aria-label={`Удалить черновик «${draft.ideas[draft.selected].title}»`} onClick={() => deleteDraft(draft.id)}><Icon name="trash" size={16} /></button></div>)}</div>}
+      <Modal open={draftsOpen} onClose={() => setDraftsOpen(false)} title="Ваши черновики" description="Сценарии, сохранённые в пространстве команды.">
+        {drafts.length === 0 ? <EmptyState title="Здесь будут ваши истории" description="Откройте сценарий и сохраните первый черновик. Он появится в этом списке."><button type="button" className="btn btn-primary mt-4" onClick={() => { setDraftsOpen(false); setTab("script"); }}>К сценарию<Icon name="arrow-right" size={15} /></button></EmptyState> : <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">{drafts.map((draft) => <div key={draft.id} className="flex items-center gap-3 rounded-xl border border-border p-4"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#fff0e9] text-accent"><Icon name="bookmark" size={17} /></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{draft.ideas[draft.selected].title}</p><p className="mt-1 text-xs text-muted">{draft.brief.platform} · {draft.brief.duration} сек · {new Date(draft.savedAt).toLocaleDateString("ru-RU", { day: "numeric", month: "short" })}</p></div><button type="button" className="btn btn-secondary !px-3 !py-2 text-xs" onClick={() => loadDraft(draft)}>Открыть</button><button type="button" className="btn btn-ghost !p-2 text-muted hover:!text-accent" aria-label={`Удалить черновик «${draft.ideas[draft.selected].title}»`} disabled={!access.can("createDrafts")} title={deniedReason(access.role, "createDrafts")} onClick={() => deleteDraft(draft.id)}><Icon name="trash" size={16} /></button></div>)}</div>}
       </Modal>
     </div>
   );
